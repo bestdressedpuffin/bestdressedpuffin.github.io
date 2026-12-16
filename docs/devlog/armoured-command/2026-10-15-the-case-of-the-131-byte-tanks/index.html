@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The case of the 131-byte tanks (Armoured Command devlog) | Best Dressed Puffin</title>
+<meta name="description" content="Armoured Command devlog, 15 October 2026.">
+<meta property="og:title" content="The case of the 131-byte tanks (Armoured Command devlog) | Best Dressed Puffin">
+<meta property="og:description" content="Armoured Command devlog, 15 October 2026.">
+<meta property="og:image" content="https://bestdressedpuffin.com/img/armoured-command/2026-11-19_main-menu-mockup.jpg">
+<link rel="alternate" type="application/atom+xml" title="Best Dressed Puffin devlog" href="/feed.xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="site-head">
+  <a class="brand" href="/"><span class="mark" aria-hidden="true">●</span> Best Dressed Puffin</a>
+  <nav><a href="/#games">Games</a><a href="/devlog/">Devlog</a><a href="/#about">About</a></nav>
+</header>
+<main>
+<article class="post"><p class="crumbs"><a href="/games/armoured-command/">Armoured Command</a> · devlog</p><time datetime="2026-10-15">15 October 2026</time><h1>The case of the 131-byte tanks</h1><p>A nasty one. 550 of the 3D models were named <code>*.FBX</code> in capitals, but my Git LFS rules only listed lowercase <code>*.fbx</code>. Git matches those names case-sensitively, so every fresh checkout got tiny 131-byte text files instead of the models, including the animations behind the soldiers. I fixed the rules and wrote a check that fails if this ever happens again, with tests that rebuild the bug on purpose.</p></article><nav class="post-nav"><a href="/devlog/armoured-command/2026-10-13-the-tanks-arrive/">← The tanks arrive</a><a href="/devlog/armoured-command/2026-10-23-fixing-what-the-play-test-found/">Fixing what the play test found →</a></nav>
+</main>
+<footer class="site-foot">
+  <p><strong>Best Dressed Puffin Games</strong>, an indie studio by dup3.</p>
+  <p><a href="mailto:hello@bestdressedpuffin.com">hello@bestdressedpuffin.com</a> · <a href="https://bsky.app/profile/bestdressedpuffin.bsky.social">Bluesky</a> · <a href="/feed.xml">Devlog feed</a></p>
+</footer>
+</body>
+</html>
