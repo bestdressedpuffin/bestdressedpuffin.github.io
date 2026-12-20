@@ -12,7 +12,7 @@ Picture an alternate 1940s where a crystal called aetherite keeps whole battlesh
 
 Between missions you live aboard your own flying carrier, HMS *Valkyrie's Rest*. You pick operations on the war map, sit down for dinner in the mess hall and get to know Churchill's Angels: Ann, Cerby, Mossy, Victoria and the recruits who join them. There are rival aces on the other side too.
 
-It's a spin-off of *Skyfront: Dreadnought*, so both games share one war and one world. Dreadnought is about commanding the battleships. This one is about the people flying between them. This is technically a sequel, happens after the events of Dreadnought. The chracter from that game, though nameless and genderless, is one in this game as well. This one is far more narrative and character driven
+It's a spin-off of *Skyfront: Dreadnought*, so both games share one war and one world. Dreadnought is about commanding the battleships. This one is about the people flying between them. This is technically a sequel, happens after the events of Dreadnought. The Sky Admiral in this game, though nameless and genderless, is the same Sky Admiral from Dreadnought. This one is far more narrative and character driven.
 
 ## Where it's at
 
@@ -24,7 +24,7 @@ It's in development. I started it on 22 September 2026 as a flight sandbox in Go
 |---|---|
 | Made by | Best Dressed Puffin (just me) |
 | Engine | Unity 6 (URP) |
-| Kind of game | 3D aerial action, dog fighting, beat 'em up, with a crew hub, and team managment a'la Dispatch. |
+| Kind of game | 3D aerial action, dog fighting, beat 'em up, with a crew hub, and team management a la Dispatch. |
 | Inspired by | Flight shooters, Musou-style crowd brawlers, Dispatch, Visual Novel games, and Anime I guess. |
 | World | the *Skyfront* universe, shared with *Skyfront: Dreadnought* |
 | Planned for | PC (Steam and itch.io) |

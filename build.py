@@ -359,7 +359,7 @@ document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', e =>
 <p class="kicker">Indie game studio</p>
 <h1>{STUDIO} <span>Games</span></h1>
 <p class="lede">Hi! I'm dup3, and this is where I keep the games I'm making. I'm just a little one-person studio with one goal in mind... to make
-the games I want to play like sky battles over a 1938 that never was, a cthulu-esq horror story in an office in the week of Y@K, a dimension hopping bounty hunter dwarf with a jet pack in a steam punk war-mech with a drive to get revenge on Hell itself,
+the games I want to play like sky battles over a 1938 that never was, a Cthulhu-esque horror story in an office in the week of Y2K, a dimension hopping bounty hunter dwarf with a jet pack in a steam punk war-mech with a drive to get revenge on Hell itself,
 and a tank game where you can play co-op and smash world of tanks, battletech, and company of heroes together. (Five games. One of them may get finished one day)</p>
 <p class="lede">Everything here is still very much in development, and I'm making it in the open. The devlog covers every step, the wins and the
 embarrassing bugs both, so pick a game and see how far it's come!</p>

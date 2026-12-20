@@ -2,17 +2,17 @@
 
 **Tagline:** It's Y2K week. The client websites have bugs. The building has something worse.
 
-**Blurb:** Play a deadpan web developer working the late shift in an empty office, fixing mistakes on gloriously awful 90s web pages. Something in the building is getting weirder every night. Short, first-person and funny, with a PlayStation 1 look.
+**Blurb:** Play a deadpan web developer, only recently promoted to lead dev, working the late shift in an empty office and fixing mistakes on glorious 90s web pages. Something in the building is getting weirder every night. Short, first-person and funny, with a PlayStation 1 look.
 
 ## Pitch
 
-It's Monday, 27 December 1999. Arthur Harvey is a recently promoted web developer at Tri-County Online Solutions, and he has until midnight on Friday to get every client website bug-free before the code freeze. So he's working the late shift, alone, in a beige office building in snowy Millbrook.
+It's Monday, 27 December 1999. Arthur Harvey has been a web developer at Tri-County Online Solutions for a while, but he only recently got promoted to lead dev, and he has until midnight on Friday to get every client website bug-free before the code freeze. So he's working the late shift, alone, in a beige office building in snowy Millbrook.
 
 You lean into his CRT and work inside SilverDesk 98, a fake Windows 98 desktop, you read the client's brief, hunt the mistakes on their glorious 90s web pages, pick the fix in the source and deploy. In between you chat with Walt the night guard, take calls from a boss nobody likes and run errands to a printer Arthur has strong feelings about.
 
 Every night something in the pages, and in the building, gets a little more wrong. It's a short first-person horror-comedy with a PlayStation 1 look, and you'll never look at a hit counter the same way again! Not that you'll ever really see one again...
 
-The game is a lovel letter to the internet of the olden days, guestbooks, hit counter, web rings, ... I feel old just typing about it.  All the pages are actual html integrated into the game and loading in with tags that trigger stuff in the game.
+The game is a love letter to the internet of the olden days, guestbooks, hit counters, web rings, ... I feel old just typing about it.  All the pages are actual html integrated into the game and loading in with tags that trigger stuff in the game.
 
 ## About that name
 
