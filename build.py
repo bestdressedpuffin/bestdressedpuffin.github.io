@@ -358,19 +358,19 @@ document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', e =>
     home = f"""<section class="intro">
 <p class="kicker">Indie game studio</p>
 <h1>{STUDIO} <span>Games</span></h1>
-<p class="lede">Hi! I'm dup3, and this is where I keep the games I'm making. It's a one-person studio, so I get to make
-the games I actually want to play: sky battles over a 1938 that never was, a haunted office in Y2K week, a dwarf in a war-mech,
-and a tank game where you can't decide whether to drive or command. (Okay, five games. I may have a problem.)</p>
-<p class="lede">Everything here is still in development, and I'm making it in the open. The devlog covers every step, the wins and the
+<p class="lede">Hi! I'm dup3, and this is where I keep the games I'm making. I'm just a little one-person studio with one goal in mind... to make
+the games I want to play like sky battles over a 1938 that never was, a cthulu-esq horror story in an office in the week of Y@K, a dimension hopping bounty hunter dwarf with a jet pack in a steam punk war-mech with a drive to get revenge on Hell itself,
+and a tank game where you can play co-op and smash world of tanks, battletech, and company of heroes together. (Five games. One of them may get finished one day)</p>
+<p class="lede">Everything here is still very much in development, and I'm making it in the open. The devlog covers every step, the wins and the
 embarrassing bugs both, so pick a game and see how far it's come!</p>
 </section>
 <section class="wrap" id="games"><h2>Games</h2><div class="game-grid">{game_cards}</div></section>
 <section class="wrap"><h2>Latest from the devlog</h2><div class="post-list">{latest}</div>
 <p><a class="button" href="/devlog/">All devlog posts</a></p></section>
 <section class="wrap about" id="about"><h2>About</h2>
-<p>Hi, I'm dup3, the one person behind {STUDIO}! I do the design, the code and the writing myself, and a lot of it happens late at night.
-The games are built in Unity and Godot, one commit at a time, and I write the devlog afterwards so you can see how each game got where it is.
-(Some of those first screenshots are NOT pretty. I'm leaving them in.)</p>
+<p>Hi, I'm dup3, the one person behind {STUDIO}! I do the design, the code and the writing myself, some of the art and a lot of cleaning up art. And a lot of it happens late at night.
+The games are built in Unity and Godot, one (big and messy) commit at a time.
+Some of those screenshots are NOT pretty. But I've been learning as I go and I'm always learning a lot...</p>
 <p>Want to play-test, write about a game, or just say hi? Email me at <a href="mailto:{EMAIL}">{EMAIL}</a>. You can also find me on Bluesky, and the <a href="/feed.xml">devlog feed</a> works in any feed reader.</p></section>"""
     write("index.html", page(STUDIO, home, description="Best Dressed Puffin is a one-person indie game studio run by dup3.",
                              image=GAMES[0].hero_url))  # type: ignore[attr-defined]

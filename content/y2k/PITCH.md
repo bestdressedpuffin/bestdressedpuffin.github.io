@@ -6,11 +6,13 @@
 
 ## Pitch
 
-It's Monday, 27 December 1999. Arthur Harvey is a deadpan web developer at Tri-County Online Solutions, and he has until midnight on Friday to get every client website bug-free before the code freeze. So he's working the late shift, alone, in a beige office building in snowy Millbrook. (I know. I KNOW. What could possibly go wrong?)
+It's Monday, 27 December 1999. Arthur Harvey is a recently promoted web developer at Tri-County Online Solutions, and he has until midnight on Friday to get every client website bug-free before the code freeze. So he's working the late shift, alone, in a beige office building in snowy Millbrook.
 
-You lean into his CRT and work inside SilverDesk 98, a fake Windows 98 desktop. You read the client's brief, hunt the mistakes on their gloriously awful 90s web pages, pick the fix in the source and deploy. In between you chat with Walt the night guard, take calls from a boss nobody likes and run errands to a printer Arthur has strong feelings about.
+You lean into his CRT and work inside SilverDesk 98, a fake Windows 98 desktop, you read the client's brief, hunt the mistakes on their glorious 90s web pages, pick the fix in the source and deploy. In between you chat with Walt the night guard, take calls from a boss nobody likes and run errands to a printer Arthur has strong feelings about.
 
-Every night something in the pages, and in the building, gets a little more wrong. It's a short first-person horror-comedy with a PlayStation 1 look, and you'll never look at a hit counter the same way again!
+Every night something in the pages, and in the building, gets a little more wrong. It's a short first-person horror-comedy with a PlayStation 1 look, and you'll never look at a hit counter the same way again! Not that you'll ever really see one again...
+
+The game is a lovel letter to the internet of the olden days, guestbooks, hit counter, web rings, ... I feel old just typing about it.  All the pages are actual html integrated into the game and loading in with tags that trigger stuff in the game.
 
 ## About that name
 
