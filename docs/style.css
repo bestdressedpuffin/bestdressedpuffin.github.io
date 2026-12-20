@@ -92,3 +92,5 @@ code { background: var(--paper-2); padding: .05rem .3rem; border-radius: 3px; fo
   .post-card { grid-template-columns: 90px 1fr; }
   .post-card img, .post-card .noimg { width: 90px; }
 }
+.game-card .note { font-weight: 600; color: var(--ink); font-size: 1rem; margin: 0 0 .55rem; }
+.game-card .note + p { margin-bottom: 0; }
