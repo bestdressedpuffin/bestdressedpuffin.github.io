@@ -1,8 +1,9 @@
-"""Build the Best Dressed Puffin website from the press kit.
+"""Build the Best Dressed Puffin website.
 
-Reads each game's PITCH.md, devlog/DEVLOG.md, devlog/RETROSPECTIVE.md and art
-in D:/BestDressedPuffin/<game>/ and writes a static site into ./docs/, which
-GitHub Pages serves as-is. Every "## <date>: <title>" section of a devlog
+The words live in ./content/<game>/ (PITCH.md, DEVLOG.md, RETROSPECTIVE.md);
+the pictures they point at live in the press kit, D:/BestDressedPuffin/<game>/
+devlog/img and art (set BDP_KIT to use another kit folder). The result is a
+static site written into ./docs/, which GitHub Pages serves as-is. Every "## <date>: <title>" section of a devlog
 becomes its own post, dated by that heading, so the history is backdated
 honestly from the real commit dates.
 
@@ -12,6 +13,7 @@ honestly from the real commit dates.
 from __future__ import annotations
 
 import html
+import os
 import re
 import shutil
 from dataclasses import dataclass, field
@@ -21,8 +23,9 @@ from pathlib import Path
 import markdown
 from PIL import Image
 
-KIT = Path(__file__).resolve().parent.parent
 SITE = Path(__file__).resolve().parent
+KIT = Path(os.environ.get("BDP_KIT", SITE.parent))
+CONTENT = SITE / "content"
 OUT = SITE / "docs"
 DOMAIN = "bestdressedpuffin.com"
 BASE_URL = f"https://{DOMAIN}"
@@ -45,7 +48,9 @@ class Game:
     gallery: list[str] = field(default_factory=list)
     status: str = "In development"
     tagline: str = ""
+    blurb: str = ""
     pitch_html: str = ""
+    more_html: str = ""
     posts: list["Post"] = field(default_factory=list)
 
 
@@ -171,19 +176,26 @@ def strip_notes(md: str) -> str:
 # ---------------------------------------------------------------- reading the kit
 
 def load_pitch(game: Game) -> None:
-    f = KIT / game.slug / "PITCH.md"
+    f = CONTENT / game.slug / "PITCH.md"
     if not f.exists():
         return
     text = f.read_text(encoding="utf-8")
     m = re.search(r"\*\*Tagline:\*\*\s*(.+)", text)
     game.tagline = m.group(1).strip() if m else ""
-    m = re.search(r"^## Pitch[^\n]*\n(.*?)(?=^## |\Z)", text, flags=re.S | re.M)
-    if m:
-        game.pitch_html = markdown.markdown(m.group(1).strip())
+    m = re.search(r"\*\*Blurb:\*\*\s*(.+)", text)
+    game.blurb = m.group(1).strip() if m else ""
+    parts = []
+    for name in ("Pitch", "Where it's at", "The details"):
+        m = re.search(rf"^## {re.escape(name)}[^\n]*\n(.*?)(?=^## |\Z)", text, flags=re.S | re.M)
+        if m:
+            body = markdown.markdown(m.group(1).strip(), extensions=["tables"])
+            body = re.sub(r"<thead>\s*<tr>(\s*<th></th>)+\s*</tr>\s*</thead>", "", body)  # facts tables have no header
+            parts.append(body if name == "Pitch" else f"<h2>{esc(name)}</h2>{body}")
+    game.pitch_html = "".join(parts)
 
 
 def load_posts(game: Game) -> None:
-    devlog = KIT / game.slug / "devlog"
+    devlog = CONTENT / game.slug
     f = devlog / "DEVLOG.md"
     if f.exists():
         text = f.read_text(encoding="utf-8")
@@ -339,21 +351,27 @@ document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', e =>
         f'<a class="game-card" href="/games/{g.slug}/">'
         + (f'<img loading="lazy" src="{g.hero_url}" alt="">' if g.hero_url else '<div class="noimg"></div>')  # type: ignore[attr-defined]
         + f'<div><p class="status">{esc(g.status)}</p><h3>{esc(g.title)}</h3>'
-        + (f'<p>{esc(g.tagline)}</p>' if g.tagline else "") + "</div></a>"
+        + (f'<p class="note">{esc(g.tagline)}</p>' if g.tagline else "")
+        + (f'<p>{esc(g.blurb)}</p>' if g.blurb else "") + "</div></a>"
         for g in GAMES)
     latest = "".join(post_card(p) for p in all_posts[:6])
     home = f"""<section class="intro">
 <p class="kicker">Indie game studio</p>
 <h1>{STUDIO} <span>Games</span></h1>
-<p class="lede">A one-person studio making the games I want to play: sky battles over a 1938 that never was,
-a haunted office in Y2K week, and a dwarf in a war-mech. Everything here is in development, and the devlog shows how it got this far.</p>
+<p class="lede">Hi! I'm dup3, and this is where I keep the games I'm making. It's a one-person studio, so I get to make
+the games I actually want to play: sky battles over a 1938 that never was, a haunted office in Y2K week, a dwarf in a war-mech,
+and a tank game where you can't decide whether to drive or command. (Okay, five games. I may have a problem.)</p>
+<p class="lede">Everything here is still in development, and I'm making it in the open. The devlog covers every step, the wins and the
+embarrassing bugs both, so pick a game and see how far it's come!</p>
 </section>
 <section class="wrap" id="games"><h2>Games</h2><div class="game-grid">{game_cards}</div></section>
 <section class="wrap"><h2>Latest from the devlog</h2><div class="post-list">{latest}</div>
 <p><a class="button" href="/devlog/">All devlog posts</a></p></section>
 <section class="wrap about" id="about"><h2>About</h2>
-<p>{STUDIO} is dup3: design, code, writing and a lot of late nights. The games are built in Unity and Godot, in the open, one commit at a time.</p>
-<p>Press, playtests and everything else: <a href="mailto:{EMAIL}">{EMAIL}</a>.</p></section>"""
+<p>Hi, I'm dup3, the one person behind {STUDIO}! I do the design, the code and the writing myself, and a lot of it happens late at night.
+The games are built in Unity and Godot, one commit at a time, and I write the devlog afterwards so you can see how each game got where it is.
+(Some of those first screenshots are NOT pretty. I'm leaving them in.)</p>
+<p>Want to play-test, write about a game, or just say hi? Email me at <a href="mailto:{EMAIL}">{EMAIL}</a>. You can also find me on Bluesky, and the <a href="/feed.xml">devlog feed</a> works in any feed reader.</p></section>"""
     write("index.html", page(STUDIO, home, description="Best Dressed Puffin is a one-person indie game studio run by dup3.",
                              image=GAMES[0].hero_url))  # type: ignore[attr-defined]
 
