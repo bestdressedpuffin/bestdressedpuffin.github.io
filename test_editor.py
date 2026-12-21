@@ -377,6 +377,30 @@ class Editor(unittest.TestCase):
         self.assertEqual(run(self.site, "git", "rev-parse", "HEAD"), head)
         self.assertEqual(run(self.remote, "git", "rev-parse", "main"), remote_head)
 
+    def assert_review_refused(self, words):
+        head, remote_head = run(self.site, "git", "rev-parse", "HEAD"), run(self.remote, "git", "rev-parse", "main")
+        status, data = self.ask("/api/review", {})
+        self.assertEqual(status, 409, data)
+        self.assertIn(words, data["error"])
+        self.assertEqual(run(self.site, "git", "rev-parse", "HEAD"), head)
+        self.assertEqual(run(self.remote, "git", "rev-parse", "main"), remote_head)
+
+    def test_an_unsent_commit_removing_a_used_picture_stops_publishing(self):
+        published, _ = self.published_picture()
+        self.commit_picture(published, published.unlink)
+        self.assert_review_refused(published.name)
+
+    def test_an_unsent_merge_commit_stops_publishing(self):
+        published, _ = self.published_picture()
+        run(self.site, "git", "checkout", "-q", "-b", "side")
+        run(self.site, "git", "commit", "-q", "--allow-empty", "-m", "side")
+        run(self.site, "git", "checkout", "-q", "main")
+        run(self.site, "git", "merge", "-q", "--no-ff", "--no-commit", "side")
+        Image.new("RGB", (8, 8), "purple").save(published)  # only the merge itself holds this picture
+        run(self.site, "git", "commit", "-qam", "merge side")
+        self.change_online("content/home.md", "Indie game studio", "Newer studio")
+        self.assert_review_refused("merge commit")
+
     def test_the_website_picture_cannot_be_kept_over_an_unsent_press_kit_one(self):
         published, source = self.published_picture()
         name = published.relative_to(self.site).as_posix()

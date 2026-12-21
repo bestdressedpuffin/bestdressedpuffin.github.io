@@ -446,7 +446,19 @@ def blob(commit: str, name: str) -> str:
 def unsent_pictures(made: str, head: str, online: str) -> set[str]:
     """Publishing sends the history of commits made here, so look at every picture version in it.
     Refuses one that is neither the website's nor the press kit's, which would be replaced unseen,
-    and returns the names whose press kit version is already in that history."""
+    and returns the names whose press kit version is already in that history.
+    Also refuses what rebasing and rebuilding would undo without showing it."""
+    if git("rev-list", "--merges", f"{online}..{head}").strip():
+        # rebasing drops a merge commit, and with it anything only the merge changed
+        raise Refuse("There is a merge commit here that isn't online yet, and publishing could lose what "
+                     "it changed, so nothing was published. Push it with git first.")
+    since = git("merge-base", head, online).strip()
+    restored = [name for name in git("diff", "--name-only", "--no-renames", "--diff-filter=D", since, head,
+                                     "--", "docs").splitlines() if blob(made, name)]
+    if restored:
+        raise Refuse("A commit here that isn't online yet removes these files, and publishing would bring "
+                     "them back, so nothing was published. It needs sorting out in git first:\n"
+                     + "\n".join(restored))
     sent_anyway, other = set(), set()
     for line in git("log", "--format=", "--raw", "--no-abbrev", "--no-renames", f"{online}..{head}", "--",
                     "docs/img").splitlines():
