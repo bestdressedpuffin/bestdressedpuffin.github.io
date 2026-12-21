@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site editor</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --paper: #f5f0e6; --paper-2: #ebe3d4; --ink: #1b2230; --soft: #4a5263; --beak: #b8441c; --line: #d8cebb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+  header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+    padding: .7rem 1.2rem; background: var(--ink); color: var(--paper); }
+  header strong { margin-right: 1rem; }
+  header .space { flex: 1; }
+  main { max-width: 900px; margin: 0 auto; padding: 1.2rem; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button, select { border: 1px solid var(--line); border-radius: 5px; background: #fff; color: var(--ink); padding: .35rem .8rem; cursor: pointer; }
+  button.main { background: var(--beak); border-color: var(--beak); color: #fff; }
+  header button[aria-current="page"] { background: var(--paper-2); border-color: var(--beak); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  label { display: block; margin: 1rem 0 .25rem; font-weight: 600; }
+  input[type=text], textarea { width: 100%; padding: .5rem .65rem; background: #fff; border: 1px solid var(--line); border-radius: 5px; }
+  textarea { min-height: 9rem; resize: vertical; }
+  textarea.tall { min-height: 24rem; }
+  .row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .8rem; }
+  .row input[type=text] { flex: 1; width: auto; }
+  .hint { color: var(--soft); font-size: .9rem; margin: .3rem 0; }
+  #message { position: sticky; top: 3.5rem; z-index: 1; margin: 0; padding: .6rem 1.2rem; white-space: pre-wrap;
+    background: var(--paper-2); border-bottom: 1px solid var(--line); }
+  #message.bad { background: #f8d9cf; }
+  #message:empty { display: none; }
+  .pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .6rem;
+    max-height: 22rem; overflow: auto; margin-top: .6rem; }
+  .pictures button { display: flex; flex-direction: column; gap: .3rem; padding: .3rem; font-size: .75rem; overflow-wrap: anywhere; }
+  .pictures img { width: 100%; height: 90px; object-fit: cover; }
+  pre { background: #fff; border: 1px solid var(--line); border-radius: 5px; padding: .7rem; overflow: auto;
+    white-space: pre-wrap; max-height: 28rem; }
+  .add { color: #1d6b32; } .del { color: #a02c10; }
+  fieldset { border: 1px solid var(--line); border-radius: 5px; margin: .8rem 0; }
+  .versions { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .versions label { margin: .3rem 0; }
+  .versions img { display: block; max-width: 100%; max-height: 18rem; margin-top: .4rem; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Site editor</strong>
+  <button data-view="front">Front page and about</button>
+  <button data-view="pitch">Game pitches</button>
+  <button data-view="devlog">Devlog</button>
+  <span class="space"></span>
+  <button id="preview">Preview</button>
+  <button id="publish" class="main">Publish...</button>
+</header>
+<p id="message" role="status"></p>
+<main></main>
+<script>
+const TOKEN = "__TOKEN__";
+history.replaceState(null, "", location.pathname + "?t=" + TOKEN);
+const main = document.querySelector("main");
+let games = [], previewUrl = "", game = "", view = "front", dirty = false;
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+function say(text, bad = false) {
+  const m = document.querySelector("#message");
+  m.textContent = text;
+  m.className = bad ? "bad" : "";
+}
+
+async function api(path, params = {}, body) {
+  const url = path + "?" + new URLSearchParams(params);
+  const raw = body instanceof Blob;
+  const res = await fetch(url, body === undefined ? { headers: { "X-Token": TOKEN } } :
+    { method: "POST", headers: { "X-Token": TOKEN }, body: raw ? body : JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  return data;
+}
+
+// Runs an action with the whole page locked, so nothing typed or picked meanwhile gets lost.
+async function run(working, action) {
+  const locked = [document.querySelector("header"), main];
+  locked.forEach(part => part.inert = true);
+  say(working);
+  try { await action(); }
+  catch (e) { say(e.message === "Failed to fetch" ? "The editor isn't running any more. Start it again with Edit site." : e.message, true); }
+  locked.forEach(part => part.inert = false);
+}
+
+function leaveOk() { return !dirty || confirm("Leave without saving your changes?"); }
+window.addEventListener("beforeunload", e => { if (dirty) e.preventDefault(); });
+
+function field(label, value, long, hint) {
+  const input = long ? el("textarea", { value }) : el("input", { type: "text", value });
+  input.addEventListener("input", () => dirty = true);
+  const box = el("div", {}, el("label", {}, label, input));
+  if (hint) box.append(el("p", { className: "hint" }, hint));
+  return { box, input };
+}
+
+function gamePicker() {
+  const select = el("select", { ariaLabel: "Game" }, ...games.map(g => el("option", { value: g.slug, textContent: g.title })));
+  select.value = game;
+  select.onchange = () => {
+    if (!leaveOk()) { select.value = game; return; }
+    game = select.value;
+    run("Opening...", async () => { await show(view); say(""); });
+  };
+  return el("div", { className: "row" }, select);
+}
+
+const NAMES = { "Kicker": "Small line above the studio name", "Search description": "Description search engines show",
+  "Intro": "Front page introduction", "About": "About", "Tagline": "Tagline", "Blurb": "Short description on the front page" };
+
+// The front page and the pitches are both a handful of named pieces of one file.
+async function partsForm(path, params, save) {
+  const data = await api(path, params);
+  const inputs = data.fields.map(f => {
+    const made = field(NAMES[f.name] || f.name, f.value, f.long);
+    main.append(made.box);
+    return [f.name, made.input];
+  });
+  const saveNow = async () => {
+    await api(path, {}, { ...save, version: data.version, values: Object.fromEntries(inputs.map(([n, i]) => [n, i.value])) });
+    dirty = false;
+    await show(view);
+    say("Saved. Preview to see it, or publish when you're ready.");
+  };
+  main.append(el("div", { className: "row" },
+    el("button", { className: "main", onclick: () => run("Saving...", saveNow) }, "Save")));
+}
+
+async function devlog() {
+  const posts = await api("/api/posts", { game });
+  const list = el("div", { className: "row" });
+  const select = el("select", { ariaLabel: "Post" }, el("option", { value: "", textContent: "Choose a post to edit" }),
+    ...posts.map(p => el("option", { value: p.id, textContent: p.date + ": " + p.title })));
+  select.onchange = () => {
+    if (select.value === "" || !leaveOk()) return;
+    run("Opening...", async () => { await postForm(select.value); say(""); });
+  };
+  const fresh = el("button", { onclick: () => { if (leaveOk()) run("Opening...", async () => { await postForm("new"); say(""); }); } }, "New post");
+  const form = el("div", { id: "post" });
+  list.append(select, fresh);
+  main.append(list, form);
+
+  async function postForm(id) {
+    const today = new Date();
+    const post = id === "new" ? { version: "", date: spoken(today), title: "", body: "" }
+      : await api("/api/post", { game, post: id });
+    form.replaceChildren();
+    dirty = false;
+    select.value = id === "new" ? "" : id;
+    const date = field("Date", post.date, false);
+    const title = field("Title", post.title, false);
+    if (post.fixed) { date.input.disabled = title.input.disabled = true; }
+    else {
+      const calendar = el("input", { type: "date", ariaLabel: "Pick a date" });
+      calendar.onchange = () => {
+        if (!calendar.value) return;
+        date.input.value = spoken(new Date(calendar.value + "T12:00:00"));
+        dirty = true;
+      };
+      date.box.append(el("div", { className: "row" }, "Or pick one:", calendar));
+      if (id !== "new") date.box.append(el("p", { className: "hint" },
+        "A published post keeps its web address when you change its date or title."));
+    }
+    const body = field("Post", post.body, true,
+      "Blank line between paragraphs. ### makes a heading. A paragraph written entirely in *italics* is left off the website. It is still saved in Git, which others may be able to read.");
+    body.input.className = "tall";
+    const saveNow = async () => {
+      const saved = await api("/api/post", {}, { game, post: id, version: post.version,
+        date: date.input.value, title: title.input.value, body: body.input.value });
+      dirty = false;
+      await (await show("devlog"))(saved.post);
+      say("Saved. Preview to see it, or publish when you're ready.");
+    };
+    form.append(date.box, title.box, body.box,
+      el("div", { className: "row" }, el("button", { className: "main", onclick: () => run("Saving...", saveNow) }, "Save post")));
+    await pictures(form, body.input);
+  }
+  return postForm;
+}
+
+function spoken(day) {
+  return day.getDate() + " " + day.toLocaleString("en-GB", { month: "long" }) + " " + day.getFullYear();
+}
+
+async function pictures(form, body) {
+  const grid = el("div", { className: "pictures" });
+  const caption = el("input", { type: "text" });
+  const insert = ref => {
+    const words = caption.value.replace(/[\[\]]/g, "").trim();
+    if (!words) {
+      say("Write a caption for the picture first, then click the picture.", true);
+      caption.focus();
+      return;
+    }
+    const before = body.value.slice(0, body.selectionStart).replace(/\n*$/, "");
+    const after = body.value.slice(body.selectionEnd).replace(/^\n*/, "");
+    body.value = (before ? before + "\n\n" : "") + "![" + words + "](" + ref + ")" + (after ? "\n\n" + after : "");
+    dirty = true;
+    caption.value = "";
+    say("Picture added to the post. Save the post to keep it.");
+  };
+  const load = async () => {
+    const found = await api("/api/pictures", { game });
+    grid.replaceChildren(...found.map(p => el("button", { type: "button", title: p.ref, onclick: () => insert(p.ref) },
+      el("img", { loading: "lazy", alt: "", src: "/picture?" + new URLSearchParams({ t: TOKEN, game, ref: p.ref }) }), p.name)));
+  };
+  const file = el("input", { type: "file", accept: ".jpg,.jpeg,.png,.gif,.webp", ariaLabel: "Add a new picture to the press kit" });
+  file.onchange = () => {
+    const picked = file.files[0];
+    if (!picked) return;
+    run("Adding the picture...", async () => {
+      const added = await api("/api/upload", { game, name: picked.name }, picked);
+      await load();
+      say("Added to the press kit.");
+      if (caption.value.trim()) insert(added.ref);
+      else say("Added to the press kit. Write a caption and click it to put it in the post.");
+    });
+    file.value = "";
+  };
+  form.append(el("label", {}, "Pictures from the press kit"),
+    el("p", { className: "hint" }, "Write a caption, then click a picture to put it in the post where your cursor is. Newest names first."),
+    el("label", {}, "Caption", caption),
+    el("div", { className: "row" }, "Add a new one:", file), grid);
+  await load();
+}
+
+async function show(name) {
+  view = name;
+  dirty = false;
+  document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-current", b.dataset.view === name ? "page" : "false"));
+  main.replaceChildren();
+  if (name === "front") await partsForm("/api/home", {}, {});
+  if (name === "pitch") { main.append(gamePicker()); await partsForm("/api/pitch", { game }, { game }); }
+  if (name === "devlog") { main.append(gamePicker()); return devlog(); }
+}
+
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => {
+  if (leaveOk()) run("Opening...", async () => { await show(b.dataset.view); say(""); });
+});
+
+const unsaved = () => dirty && (say("Save your changes first, then try again.", true), true);
+
+document.querySelector("#preview").onclick = () => {
+  if (unsaved()) return;
+  const tab = window.open("", "site-preview");  // opened now, or the browser blocks it as a popup
+  run("Building the preview. This takes about half a minute...", async () => {
+    try { await api("/api/preview", {}, {}); }
+    catch (e) { tab?.close(); throw e; }
+    if (tab) tab.location = previewUrl + "?" + Date.now();
+    say("Preview is ready: " + previewUrl);
+  });
+};
+
+document.querySelector("#publish").onclick = () => {
+  if (unsaved()) return;
+  run("Checking what would be published. This takes about half a minute...", async () => {
+    const r = await api("/api/review", {}, {});
+    document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-current", "false"));
+    main.replaceChildren(el("h2", {}, "What would be published"));
+    const section = (title, lines) => { if (lines.length) main.append(el("h3", {}, title), el("pre", {}, lines.join("\n"))); };
+    section("Newer changes online, which will be brought in first", r.incoming);
+    section("Saved on this PC earlier and not yet published", r.unsent);
+    if (r.diff) {
+      const pre = el("pre");
+      for (const line of r.diff.split("\n"))
+        pre.append(el("span", { className: line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : "" }, line + "\n"));
+      main.append(el("h3", {}, "Changes to the words and other files"), pre);
+    }
+    section("Pages and pictures that will change online", r.pages);
+    const picked = {};
+    const ready = () => Object.keys(picked).length === r.choices.length;
+    if (r.choices.length)
+      main.append(el("h3", {}, "Choose which picture to keep"), el("p", { className: "hint" },
+        "The website's picture differs from what the press kit makes now, and changes online only if you use the press kit's. If you keep the website's, you'll be asked again the next time you publish."));
+    for (const c of r.choices) {
+      const version = (value, words, src) => {
+        const radio = el("input", { type: "radio", name: c.name, value });
+        radio.onchange = () => {
+          picked[c.name] = value;
+          go.disabled = !ready();
+          if (ready()) say("Read this over, then press Publish now.");
+        };
+        return el("label", {}, radio, " " + words, el("img", { src, alt: words + ": " + c.name }));
+      };
+      main.append(el("fieldset", {}, el("legend", {}, c.name.replace("docs/", "")), el("div", { className: "versions" },
+        version("website", "Keep the website's", c.website), version("kit", "Use the press kit's", c.kit))));
+    }
+    const nothing = !r.choices.length && !r.diff && !r.pages.length && !r.unsent.length && !r.incoming.length;
+    const go = el("button", { className: "main", disabled: nothing || !ready(), onclick: () => run("Publishing...", async () => {
+      const done = await api("/api/publish", {}, { id: r.id, pictures: picked });
+      await show("front");
+      say(done.message);
+    }) }, "Publish now");
+    main.append(el("div", { className: "row" }, go, el("button", { onclick: () => run("", () => show(view)) }, "Back")));
+    say(nothing ? "Nothing to publish." : ready() ? "Read this over, then press Publish now."
+      : "Choose which picture to keep, then press Publish now.");
+  });
+};
+
+run("Opening...", async () => {
+  const data = await api("/api/games");
+  games = data.games;
+  previewUrl = data.preview;
+  game = games[0].slug;
+  await show("front");
+  say("");
+});
+</script>
+</body>
+</html>
