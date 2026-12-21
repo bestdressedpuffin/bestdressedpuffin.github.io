@@ -1,21 +1,25 @@
 """Build the Best Dressed Puffin website.
 
-The words live in ./content/<game>/ (PITCH.md, DEVLOG.md, RETROSPECTIVE.md);
+The words live in ./content/ (home.md for the front page, and <game>/PITCH.md,
+DEVLOG.md, RETROSPECTIVE.md);
 the pictures they point at live in the press kit, D:/BestDressedPuffin/<game>/
 devlog/img and art (set BDP_KIT to use another kit folder). The result is a
 static site written into ./docs/, which GitHub Pages serves as-is. Every "## <date>: <title>" section of a devlog
 becomes its own post, dated by that heading, so the history is backdated
-honestly from the real commit dates.
+honestly from the real commit dates. A missing picture stops the build and
+leaves docs/ as it was. To edit with forms and publish, run "Edit site.cmd".
 
     python build.py          # rebuild docs/
     python -m http.server -d docs 8000   # preview at http://localhost:8000
 """
 from __future__ import annotations
 
+import argparse
 import html
 import os
 import re
 import shutil
+import sys
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -26,7 +30,7 @@ from PIL import Image
 SITE = Path(__file__).resolve().parent
 KIT = Path(os.environ.get("BDP_KIT", SITE.parent))
 CONTENT = SITE / "content"
-OUT = SITE / "docs"
+OUT = SITE / "docs"  # where pages are written; build() points it at a staging folder
 DOMAIN = "bestdressedpuffin.com"
 BASE_URL = f"https://{DOMAIN}"
 STUDIO = "Best Dressed Puffin"
@@ -85,6 +89,10 @@ class Post:
         return f"/devlog/{self.game.slug}/{self.slug}/"
 
 
+class BuildError(Exception):
+    pass
+
+
 # ---------------------------------------------------------------- helpers
 
 def esc(s: str) -> str:
@@ -119,11 +127,17 @@ def web_image(src: Path, game: Game) -> str:
     """Copy a picture into docs/img/<game>/, scaled to MAX_W, return its URL."""
     if src in _web_cache:
         return _web_cache[src]
+    if not src.is_file():
+        raise BuildError(f"Missing picture for {game.title}: {src}")
     dest_dir = OUT / "img" / game.slug
     dest_dir.mkdir(parents=True, exist_ok=True)
-    dest = dest_dir / (src.stem + ".jpg")
+    dest = dest_dir / (src.name if src.suffix.lower() == ".gif" else src.stem + ".jpg")
+    # Web copies are named by stem, so two different pictures could silently replace each other.
+    url = f"/img/{game.slug}/{dest.name}"
+    twin = next((other for other, taken in _web_cache.items() if taken == url), None)
+    if twin and twin.read_bytes() != src.read_bytes():
+        raise BuildError(f"Two different pictures share the name {dest.stem}: {twin} and {src}. Rename one.")
     if src.suffix.lower() == ".gif":
-        dest = dest_dir / src.name
         shutil.copy2(src, dest)
     else:
         with Image.open(src) as im:
@@ -131,7 +145,6 @@ def web_image(src: Path, game: Game) -> str:
             if im.width > MAX_W:
                 im = im.resize((MAX_W, round(im.height * MAX_W / im.width)), Image.LANCZOS)
             im.save(dest, "JPEG", quality=84, optimize=True, progressive=True)
-    url = f"/img/{game.slug}/{dest.name}"
     _web_cache[src] = url
     return url
 
@@ -140,8 +153,6 @@ def render_md(text: str, base: Path, game: Game, images: list[str] | None = None
     def fix(m: re.Match) -> str:
         alt, path = m.group(1), m.group(2)
         src = (base / path).resolve()
-        if not src.exists():
-            return ""  # missing picture: drop it rather than show a broken image
         url = web_image(src, game)
         if images is not None:
             images.append(url)
@@ -223,6 +234,25 @@ def load_posts(game: Game) -> None:
     game.posts.sort(key=lambda p: p.day)
 
 
+def load_home() -> dict[str, str]:
+    text = (CONTENT / "home.md").read_text(encoding="utf-8")
+
+    def find(pattern: str, name: str, flags: int) -> str:
+        m = re.search(pattern, text, flags)
+        if not m:
+            raise BuildError(f"content/home.md has no \"{name}\"")
+        return m.group(1).strip()
+
+    def field_of(name: str) -> str:
+        return find(rf"^\*\*{name}:\*\*[ \t]*(.*)$", name, re.M)
+
+    def section(name: str) -> str:
+        return markdown.markdown(find(rf"^## {name}[ \t]*\n(.*?)(?=^## |\Z)", name, re.S | re.M))
+
+    return {"kicker": field_of("Kicker"), "description": field_of("Search description"),
+            "intro": section("Intro").replace("<p>", '<p class="lede">'), "about": section("About")}
+
+
 # ---------------------------------------------------------------- page shell
 
 CSS = (SITE / "style.css").read_text(encoding="utf-8")
@@ -278,10 +308,22 @@ def post_card(p: Post, show_game: bool = True) -> str:
 
 # ---------------------------------------------------------------- build
 
-def build() -> None:
+def check_pictures() -> None:
+    """Fail on any <img> that points at nothing: a reference render_md cannot read
+    (a space in the file name, say), or a picture in a pitch or the front page."""
+    for f in OUT.rglob("*.html"):
+        for src in re.findall(r'<img\b[^>]*?\ssrc="([^"]*)"', f.read_text(encoding="utf-8")):
+            if not (src.startswith("/") and (OUT / src.lstrip("/")).is_file()):
+                raise BuildError(f"Missing picture on page {f.relative_to(OUT).as_posix()}: {src}")
+
+
+def build(target: Path = SITE / "docs") -> None:
+    """Build into a staging folder, and only then replace target."""
+    global OUT
+    OUT = target.with_name(target.name + ".building")
     if OUT.exists():
         shutil.rmtree(OUT)
-    OUT.mkdir()
+    OUT.mkdir(parents=True)
     (OUT / "style.css").write_text(CSS, encoding="utf-8")
     (OUT / "CNAME").write_text(DOMAIN + "\n", encoding="utf-8")
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
@@ -294,8 +336,7 @@ def build() -> None:
             p.body_html = render_md(p.body_md, base, g, p.images)  # type: ignore[attr-defined]
         g.hero_url = web_image(KIT / g.slug / g.hero, g) if g.hero else (  # type: ignore[attr-defined]
             next((p.images[0] for p in g.posts if p.images), None))
-        g.gallery_urls = [web_image(KIT / g.slug / s, g) for s in g.gallery  # type: ignore[attr-defined]
-                          if (KIT / g.slug / s).exists()]
+        g.gallery_urls = [web_image(KIT / g.slug / s, g) for s in g.gallery]  # type: ignore[attr-defined]
 
     all_posts = sorted((p for g in GAMES for p in g.posts), key=lambda p: (p.day, p.game.slug), reverse=True)
 
@@ -355,24 +396,18 @@ document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', e =>
         + (f'<p>{esc(g.blurb)}</p>' if g.blurb else "") + "</div></a>"
         for g in GAMES)
     latest = "".join(post_card(p) for p in all_posts[:6])
+    front = load_home()
     home = f"""<section class="intro">
-<p class="kicker">Indie game studio</p>
+<p class="kicker">{esc(front["kicker"])}</p>
 <h1>{STUDIO} <span>Games</span></h1>
-<p class="lede">Hi! I'm dup3, and this is where I keep the games I'm making. I'm just a little one-person studio with one goal in mind... to make
-the games I want to play like sky battles over a 1938 that never was, a Cthulhu-esque horror story in an office in the week of Y2K, a dimension hopping bounty hunter dwarf with a jet pack in a steam punk war-mech with a drive to get revenge on Hell itself,
-and a tank game where you can play co-op and smash world of tanks, battletech, and company of heroes together. (Five games. One of them may get finished one day)</p>
-<p class="lede">Everything here is still very much in development, and I'm making it in the open. The devlog covers every step, the wins and the
-embarrassing bugs both, so pick a game and see how far it's come!</p>
+{front["intro"]}
 </section>
 <section class="wrap" id="games"><h2>Games</h2><div class="game-grid">{game_cards}</div></section>
 <section class="wrap"><h2>Latest from the devlog</h2><div class="post-list">{latest}</div>
 <p><a class="button" href="/devlog/">All devlog posts</a></p></section>
 <section class="wrap about" id="about"><h2>About</h2>
-<p>Hi, I'm dup3, the one person behind {STUDIO}! I do the design, the code and the writing myself, some of the art and a lot of cleaning up art. And a lot of it happens late at night.
-The games are built in Unity and Godot, one (big and messy) commit at a time.
-Some of those screenshots are NOT pretty. But I've been learning as I go and I'm always learning a lot...</p>
-<p>Want to play-test, write about a game, or just say hi? Email me at <a href="mailto:{EMAIL}">{EMAIL}</a>. You can also find me on Bluesky, and the <a href="/feed.xml">devlog feed</a> works in any feed reader.</p></section>"""
-    write("index.html", page(STUDIO, home, description="Best Dressed Puffin is a one-person indie game studio run by dup3.",
+{front["about"]}</section>"""
+    write("index.html", page(STUDIO, home, description=front["description"],
                              image=GAMES[0].hero_url))  # type: ignore[attr-defined]
 
     write("404.html", page("Not found", '<section class="wrap"><h1>Lost at sea</h1>'
@@ -391,9 +426,25 @@ Some of those screenshots are NOT pretty. But I've been learning as I go and I'm
 <updated>{now}</updated><author><name>dup3</name></author>{entries}</feed>
 """)
 
+    check_pictures()
     n_img = sum(1 for _ in (OUT / "img").rglob("*"))
-    print(f"Built {len(all_posts)} posts for {len(GAMES)} games, {n_img} pictures, into {OUT}")
+    if target.exists():
+        shutil.rmtree(target)
+    OUT.rename(target)
+    print(f"Built {len(all_posts)} posts for {len(GAMES)} games, {n_img} pictures, into {target}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Build the Best Dressed Puffin website.")
+    parser.add_argument("--out", type=Path, default=SITE / "docs", help="folder to build into (default: docs)")
+    try:
+        build(parser.parse_args().out.resolve())
+    except BuildError as e:
+        sys.exit(str(e))
+    finally:
+        if OUT.name.endswith(".building") and OUT.exists():
+            shutil.rmtree(OUT)
 
 
 if __name__ == "__main__":
-    build()
+    main()
