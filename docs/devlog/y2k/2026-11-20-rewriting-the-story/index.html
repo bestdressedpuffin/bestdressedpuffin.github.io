@@ -7,7 +7,7 @@
 <meta name="description" content="Y2K_KILL_VOID.BAT devlog, 20 November 2026.">
 <meta property="og:title" content="rewriting the story (Y2K_KILL_VOID.BAT devlog) | Best Dressed Puffin">
 <meta property="og:description" content="Y2K_KILL_VOID.BAT devlog, 20 November 2026.">
-<meta property="og:image" content="https://bestdressedpuffin.com/img/y2k/2026-11-20_something-at-the-window.jpg">
+<meta property="og:image" content="https://bestdressedpuffin.com/img/y2k/2026-11-20_empty-office-window.jpg">
 <link rel="alternate" type="application/atom+xml" title="Best Dressed Puffin devlog" href="/feed.xml">
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -17,16 +17,23 @@
   <nav><a href="/#games">Games</a><a href="/devlog/">Devlog</a><a href="/#about">About</a></nav>
 </header>
 <main>
-<article class="post"><p class="crumbs"><a href="/games/y2k/">Y2K_KILL_VOID.BAT</a> · devlog</p><time datetime="2026-11-20">20 November 2026</time><h1>rewriting the story</h1><p>I've decided to rewrite the story after Day 1 myself. Here are the main changes:</p>
+<article class="post"><p class="crumbs"><a href="/games/y2k/">Y2K_KILL_VOID.BAT</a> · devlog</p><time datetime="2026-11-20">20 November 2026</time><h1>rewriting the story</h1><p>After letting the playable Day 1 slice sit for a few weeks, I read my original Days 2-5 draft from September top to bottom and decided to throw out the back half of the plot and rewrite it myself.</p>
+<p>Here's what wasn't working in the first draft, and what replaced it:</p>
 <ul>
-<li><strong>Arthur notices the weird things and stays anyway</strong>, because of the deadline, his boss and denial. He's no longer oblivious.</li>
-<li><strong>Dale is a cultist, not a slasher.</strong> The serial-killer plot is gone. He never left the building, and the virus in the client sites Arthur is fixing is how he plans to bring something through.</li>
-<li><strong>Walt still dies at the end, and the ending stays ambiguous.</strong></li>
-<li><strong>The building goes wrong from Day 2.</strong> Stairs and lifts take you to the wrong floor, the server room turns into a maze, and there are things at the second-floor windows.</li>
+<li><strong>Arthur isn't oblivious anymore.</strong> In the early outline, weird things happened around Arthur while he acted oddly blind to them for three nights. That felt artificial. Now Arthur <em>notices</em> things going wrong and stays at his desk anyway, trapped by that very real mix of a newly promoted lead dev trying not to blow Y2K week, a pushy boss on the phone, and stubborn human denial.</li>
+<li><strong>Dale Whitlock is a Void cultist, not a slasher.</strong> I dropped the older "Hacker serial-killer murders" subplot completely. Dale never left the building cleanly; the corrupted HTML snippets and weird scripts infecting the hosted client pages Arthur keeps patching are ritual plumbing Dale planted across Tri-County's servers to pull something through when the clocks roll over.</li>
+<li><strong>The building itself goes wrong starting on Day 2.</strong> By day the office is staffed and ordinary; on Arthur's late shift the architecture starts lying to you. (Walt's tragic arc and the ambiguous ending stay right where they always belonged.)</li>
 </ul>
-<p>To get ready for that I built a scare toolkit that doesn't depend on the story. There's a figure that appears at a window only while you aren't looking, and is gone when you look a second time. There are stairs and lifts that send you to another floor, and a server room that becomes a maze.</p>
-<p>The game also runs as a whole week now, with a save file and a stand-in shift for the days that aren't written yet. The full test suite passes. Two things failed along the way, but they were only tests that printed the wrong wording. (Don't you hate it when it's the tests that are wrong?)</p>
-<figure><img loading="lazy" alt="Something at the window" src="/img/y2k/2026-11-20_something-at-the-window.jpg" /><figcaption>Something at the window</figcaption></figure></article><nav class="post-nav"><a href="/devlog/y2k/2026-10-23-a-mandatory-orientation-video/">← a mandatory orientation video</a><a href="/devlog/y2k/2026-12-15-how-it-started-how-it-s-going/">How it started, how it&#x27;s going →</a></nav>
+<p>Rather than hardcoding one-off jump scares tied to specific dialogue lines that might move during writing, I built a reusable, data-driven <strong>scare toolkit</strong> (<code>game.scare_kit</code>, backed by a 50-check <code>scare_kit_test</code>) that any day's <code>Beat</code> resource can fire in one line:</p>
+<ul>
+<li><strong><code>ScareSight</code> and <code>WindowWatcher</code></strong>: checks whether a point is actually inside your <code>4:3</code> viewport, close enough, and unoccluded by walls. <code>WindowWatcher</code> spawns a figure (at normal human height or a <strong>4x giant</strong> hanging below the second-floor sill so the glass frames its skull!) outside an office window <em>only while that window is off-screen</em>, waits until you've genuinely seen it for <code>0.25 s</code>, and vanishes the instant you look away and look back a second time!</li>
+<li><strong>Impossible stairs and looping elevators</strong>: <code>Building.add_stair_redirect</code> and <code>Elevator.redirect</code> hijack your next <code>N</code> trips so walking down a flight of stairs or pressing <code>1F</code> in the lift delivers you straight back onto the floor you just left.</li>
+<li><strong><code>ServerMaze</code></strong>: swaps the neat rows of basement co-location racks for a seeded depth-first-search labyrinth of towering blinking server walls that is guaranteed solvable every time while hiding the normal room until you escape.</li>
+</ul>
+<p>Finally, I replaced the hardcoded <code>"END DAY 1"</code> wall with a multi-day <strong>week and save-file framework</strong> (<code>SaveFile</code>), so finishing a shift advances the calendar across Monday through Friday with stand-in night shifts holding the fort while I write Days 2 through 5. Running the entire automated test suite across all systems (<code>192</code> Day 1 checks, <code>89</code> building checks, <code>50</code> scare-kit checks, <code>157</code> monitor checks) turned up just two failures, and both were older tests asserting stale print strings rather than broken game code. (Don't you love spending twenty minutes hunting a bug only to find out the test itself forgot the new sentence?)</p>
+<figure><img loading="lazy" alt="Looking past Arthur's dark CRT toward the second-floor window when nothing is there" src="/img/y2k/2026-11-20_empty-office-window.jpg" /><figcaption>Looking past Arthur's dark CRT toward the second-floor window when nothing is there</figcaption></figure>
+<figure><img loading="lazy" alt="WindowWatcher firing at 4x scale outside the exact same second-floor glass, counting 0.25 seconds of eye contact before vanishing on the next glance" src="/img/y2k/2026-11-20_something-at-the-window.jpg" /><figcaption>WindowWatcher firing at 4x scale outside the exact same second-floor glass, counting 0.25 seconds of eye contact before vanishing on the next glance</figcaption></figure>
+<figure><img loading="lazy" alt="ServerMaze turning the basement co-location room into a seeded, always-solvable labyrinth of blinking rack walls" src="/img/y2k/2026-11-20_server-room-maze.jpg" /><figcaption>ServerMaze turning the basement co-location room into a seeded, always-solvable labyrinth of blinking rack walls</figcaption></figure></article><nav class="post-nav"><a href="/devlog/y2k/2026-10-23-a-mandatory-orientation-video/">← a mandatory orientation video</a><a href="/devlog/y2k/2026-12-15-how-it-started-how-it-s-going/">How it started, how it&#x27;s going →</a></nav>
 </main>
 <footer class="site-foot">
   <p><strong>Best Dressed Puffin Games</strong>, an indie studio by dup3.</p>

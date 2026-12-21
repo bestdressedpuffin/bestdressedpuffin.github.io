@@ -7,7 +7,7 @@
 <meta name="description" content="Armoured Command devlog, 5 October 2026.">
 <meta property="og:title" content="An empty Unity project, set up properly (Armoured Command devlog) | Best Dressed Puffin">
 <meta property="og:description" content="Armoured Command devlog, 5 October 2026.">
-<meta property="og:image" content="https://bestdressedpuffin.com/img/armoured-command/2026-11-19_main-menu-mockup.jpg">
+<meta property="og:image" content="https://bestdressedpuffin.com/img/armoured-command/2026-10-05_windows-wsl-pipeline.jpg">
 <link rel="alternate" type="application/atom+xml" title="Best Dressed Puffin devlog" href="/feed.xml">
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -17,7 +17,10 @@
   <nav><a href="/#games">Games</a><a href="/devlog/">Devlog</a><a href="/#about">About</a></nav>
 </header>
 <main>
-<article class="post"><p class="crumbs"><a href="/games/armoured-command/">Armoured Command</a> · devlog</p><time datetime="2026-10-05">5 October 2026</time><h1>An empty Unity project, set up properly</h1><p>The first day was all groundwork. I made a fresh Unity 6 project with the Universal Render Pipeline, and I set up Git LFS so big binary files (pictures, models and sounds) don't clog the repository. I also wrote a setup guide for Windows, WSL, Linux and macOS. There's no game yet, just a place to put one. (Exciting, I know.)</p></article><nav class="post-nav"><span></span><a href="/devlog/armoured-command/2026-10-12-a-place-for-the-design/">A place for the design →</a></nav>
+<article class="post"><p class="crumbs"><a href="/games/armoured-command/">Armoured Command</a> · devlog</p><time datetime="2026-10-05">5 October 2026</time><h1>An empty Unity project, set up properly</h1><p>Okay, Day One had zero tanks in it. Not even a grey box pretending to be a tank. I spent the entire session setting up a blank Unity 6 project (<code>6000.6.3f1</code> on the Universal Render Pipeline) so I wouldn't hate past-me two weeks later.</p>
+<p>Here's why: I work on Windows in the Unity Editor, while half my scripts and AI coding sessions run inside a Linux WSL2 shell against the exact same folder. If you don't lock down line endings before your first real commit, Windows writes <code>CRLF</code>, Linux rewrites <code>LF</code>, Unity re-serializes a <code>.unity</code> scene, and suddenly every <code>git diff</code> looks like a crime scene. So before a single C# gameplay file went in, <code>.gitattributes</code> forced every text asset (<code>.cs</code>, <code>.unity</code>, <code>.prefab</code>, <code>.asset</code>) onto <code>LF</code> and routed 3D meshes, textures, and audio straight into Git LFS. I also wired up <code>com.unity.pipeline</code>, which opens a local socket inside the live Windows Editor so command-line tools can trigger compiles and test runs without trying to boot a second copy of Unity against the same locked <code>Library</code> folder.</p>
+<p>The funniest fix on Day One was splitting my own instruction file in half. Originally I put all the Windows rules AND all the WSL path-translation warnings (<code>/mnt/d/...</code> versus <code>D:\...</code>) into one big <code>CLAUDE.md</code>. That immediately backfired: native Windows sessions read the WSL warnings and started trying to run <code>wslpath</code> on perfectly good Windows paths! Splitting the file into a lean core <code>CLAUDE.md</code> and a separate <code>docs/CLAUDE-wsl.md</code> cured the split-personality issue on the spot. Still no tanks, mind you, just a clean garage to park them in. (Exciting, I know.)</p>
+<figure><img loading="lazy" alt="How the Windows Unity Editor and the WSL2 Linux shell share the repository without fighting over line endings" src="/img/armoured-command/2026-10-05_windows-wsl-pipeline.jpg" /><figcaption>How the Windows Unity Editor and the WSL2 Linux shell share the repository without fighting over line endings</figcaption></figure></article><nav class="post-nav"><span></span><a href="/devlog/armoured-command/2026-10-12-a-place-for-the-design/">A place for the design →</a></nav>
 </main>
 <footer class="site-foot">
   <p><strong>Best Dressed Puffin Games</strong>, an indie studio by dup3.</p>
