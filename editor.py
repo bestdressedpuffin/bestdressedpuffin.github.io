@@ -8,16 +8,19 @@ built site and publishes with git.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import hashlib
 import io
 import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -33,7 +36,7 @@ KIT = build.KIT
 BRANCH = "main"  # the branch GitHub Pages serves
 PICTURE_TYPES = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 PITCH_SECTIONS = ("Pitch", "Where it's at", "The details")
-PREVIEW = Path(tempfile.gettempdir()) / "bdp-editor-preview" / "site"
+PREVIEW = Path()  # this session's own preview folder, made in main()
 TOKEN = secrets.token_urlsafe(24)
 GAMES = {g.slug: g for g in build.GAMES}
 LOCK = threading.Lock()  # saves, builds and publishing share the same files
@@ -137,8 +140,26 @@ def parse_section(raw: str) -> dict:
     heading, _, rest = raw.partition("\n")
     heading = heading[3:]
     label, title = build.split_heading(heading)
+    pinned = build.ADDRESS.match(rest)
+    if pinned:
+        rest = rest[pinned.end():]
     body = re.sub(r"\n-{3,}\s*$", "", rest.strip())
-    return {"date": label, "title": title, "body": body.rstrip()}
+    return {"date": label, "title": title, "body": body.rstrip(),
+            "address": pinned.group(1) if pinned else ""}
+
+
+def built_posts(slug: str) -> list:
+    """This game's posts as build.py reads them, addresses included."""
+    game = dataclasses.replace(GAMES[slug], posts=[])
+    build.load_posts(game)
+    return game.posts
+
+
+def check_unique(slug: str, date: str, title: str, section: int) -> None:
+    # Two posts with one date and title would compete for one web address.
+    same = (day_of(date), build.slugify(title))
+    if any((p.day, build.slugify(p.title)) == same for p in built_posts(slug) if p.section != section):
+        raise Refuse("Another post already has that date and title. Change one of them.")
 
 
 def day_of(label: str):
@@ -197,6 +218,7 @@ def save_post(slug: str, post: str, version: str, date: str, title: str, body: s
     intro, sections = split_devlog(old)
     if post == "new":
         section = f"{heading_for(date, title)}\n\n{body}\n\n"
+        check_unique(slug, clean(date), clean(title), -1)
         day = day_of(one_line(date, "The date"))
         at = next((i for i, raw in enumerate(sections)
                    if (d := day_of(parse_section(raw)["date"])) and d > day), len(sections))
@@ -211,11 +233,19 @@ def save_post(slug: str, post: str, version: str, date: str, title: str, body: s
     date, title = clean(date), clean(title)
     if (date, title, body) == (was["date"], was["title"], was["body"]):
         return post
-    heading = (raw.partition("\n")[0] if (date, title) == (was["date"], was["title"])
-               else heading_for(date, title))
+    heading, address = raw.partition("\n")[0], was["address"]
+    if (date, title) != (was["date"], was["title"]):
+        heading = heading_for(date, title)
+        check_unique(slug, date, title, int(post))
+        if not address:
+            old = next((p.slug for p in built_posts(slug) if p.section == int(post)), "")
+            # only a published post has links to keep
+            if old and (SITE / "docs" / "devlog" / slug / old / "index.html").is_file():
+                address = old
+    pin = f"<!-- address: {address} -->\n" if address else ""
     # keep the separator and blank lines that sat between this post and the next
     tail = re.search(r"(\n+-{3,})?\s*\Z", raw).group()
-    sections[int(post)] = f"{heading}\n\n{body}{tail}"
+    sections[int(post)] = f"{heading}\n{pin}\n{body}{tail}"
     save(path, old, intro + "".join(sections), nl)
     return post
 
@@ -230,7 +260,8 @@ def kit_pictures(slug: str) -> list[dict]:
         for f in folder.rglob("*"):
             ref = Path(os.path.relpath(f, base / "devlog")).as_posix()
             # a space or bracket would end the markdown link early
-            if f.suffix.lower() not in PICTURE_TYPES or re.search(r"[\s()]", ref):
+            if (f.suffix.lower() not in PICTURE_TYPES or re.search(r"[\s()]", ref)
+                    or not f.resolve().is_relative_to(KIT.resolve())):
                 continue
             same = (f.name.lower(), f.stat().st_size)  # the kit keeps copies of one shot in several folders
             if same not in seen:
@@ -253,9 +284,8 @@ def add_picture(slug: str, name: str, data: bytes) -> str:
     except Exception:
         raise Refuse("That file doesn't open as a picture.")
     folder = KIT / slug / "devlog" / "img"
-    # The site names web copies by the name without its ending, so x.png and x.jpg would collide.
-    taken = {Path(p["ref"]).stem.lower() for p in kit_pictures(slug)}
-    if stem.lower() in taken:
+    taken = {build.web_name(Path(p["ref"])).lower() for p in kit_pictures(slug)}
+    if build.web_name(Path(stem + suffix)).lower() in taken:
         raise Refuse(f"The press kit already has a picture called {stem}. Rename yours and add it again.")
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / (stem + suffix), "xb") as f:
@@ -271,11 +301,11 @@ def picture_path(slug: str, ref: str) -> Path:
 
 # ---------------------------------------------------------------- build and publish
 
-def build_site(target: Path) -> None:
+def build_site(target: Path, root: Path = SITE) -> None:
     # A separate process: build.py keeps state between calls, and may itself have just been pulled.
-    done = subprocess.run([sys.executable, str(SITE / "build.py"), "--out", str(target)],
-                          capture_output=True, text=True, errors="replace",
-                          env=os.environ | {"PYTHONIOENCODING": "utf-8"}, encoding="utf-8")
+    done = subprocess.run([sys.executable, str(root / "build.py"), "--out", str(target)],
+                          capture_output=True, text=True, errors="replace", encoding="utf-8",
+                          env=os.environ | {"PYTHONIOENCODING": "utf-8", "BDP_KIT": str(KIT)})
     if done.returncode:
         raise Refuse("The site didn't build.\n" + done.stderr.strip()[-1500:])
 
@@ -294,14 +324,13 @@ def files_under(folder: Path) -> dict[str, bytes]:
 
 
 def differences(new: Path, old: Path) -> list[str]:
+    """Names of the files that building (new) would add, remove or change in old."""
     a, b = files_under(old), files_under(new)
-    return ([f"added {n}" for n in sorted(b.keys() - a.keys())]
-            + [f"removed {n}" for n in sorted(a.keys() - b.keys())]
-            + [f"changed {n}" for n in sorted(a.keys() & b.keys()) if a[n] != b[n]])
+    return sorted(n for n in a.keys() | b.keys() if a.get(n) != b.get(n))
 
 
-def git(*args: str, check: bool = True) -> str:
-    done = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=SITE, capture_output=True,
+def git(*args: str, check: bool = True, cwd: Path = SITE) -> str:
+    done = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=cwd, capture_output=True,
                           encoding="utf-8", errors="replace",
                           env=os.environ | {"GIT_TERMINAL_PROMPT": "0", "GIT_EDITOR": "true"})
     if check and done.returncode:
@@ -310,14 +339,24 @@ def git(*args: str, check: bool = True) -> str:
 
 
 CONTENT_FILES = ":(glob)content/**/*.md"
+ONLINE = f"origin/{BRANCH}"
 
 
-def edited() -> str:
-    """The unpublished changes to the words, as a diff (new files included)."""
-    diff = git("diff", "HEAD", "--", CONTENT_FILES)
-    for name in git("ls-files", "--others", "--exclude-standard", "--", CONTENT_FILES).splitlines():
-        diff += f"new file: {name}\n{(SITE / name).read_text(encoding='utf-8')}\n"
-    return diff
+def rev(name: str, cwd: Path = SITE) -> str:
+    return git("rev-parse", name, cwd=cwd).strip()
+
+
+def edits() -> dict[str, bytes | None]:
+    """The words changed here and not committed: file name to new bytes, None if deleted."""
+    names = (git("diff", "--name-only", "HEAD", "--", CONTENT_FILES).splitlines()
+             + git("ls-files", "--others", "--exclude-standard", "--", CONTENT_FILES).splitlines())
+    return {n: (SITE / n).read_bytes() if (SITE / n).is_file() else None for n in names}
+
+
+def kit_state() -> list[tuple[str, int, int]]:
+    return sorted((str(f), f.stat().st_size, f.stat().st_mtime_ns)
+                  for slug in GAMES for folder in ("devlog/img", "art")
+                  for f in (KIT / slug / folder).rglob("*") if f.is_file())
 
 
 def check_ready() -> None:
@@ -330,85 +369,112 @@ def check_ready() -> None:
                  ":(exclude)docs", ":(exclude,glob)content/**/*.md").strip()
     if others:
         raise Refuse("Files the editor doesn't publish have changes. Commit or undo them first:\n" + others)
-
-
-def docs_dirty() -> bool:
-    return bool(git("status", "--porcelain", "--", "docs").strip())
-
-
-def restore_docs() -> None:
-    git("checkout", "-q", "HEAD", "--", "docs")
-    git("clean", "-qfd", "--", "docs")
-
-
-def review_id(diff: str) -> str:
-    heads = git("rev-parse", "HEAD", f"origin/{BRANCH}")
-    return hashlib.sha256((heads + diff).encode("utf-8")).hexdigest()
-
-
-def review() -> dict:
-    check_ready()
-    git("fetch", "-q", "origin", BRANCH)
-    diff = edited()
-    build_site(PREVIEW)
-    return {"id": review_id(diff), "diff": diff,
-            "pages": differences(PREVIEW, SITE / "docs"),
-            "incoming": git("log", "--format=%an: %s", f"HEAD..origin/{BRANCH}").splitlines(),
-            "unsent": git("log", "--format=%an: %s", f"origin/{BRANCH}..HEAD").splitlines()}
-
-
-def publish(reviewed: str) -> str:
-    """Commit the words, take in newer changes, rebuild, push. All or nothing:
-    on any failure the edits are back as uncommitted changes."""
-    check_ready()
-    git("fetch", "-q", "origin", BRANCH)
-    if review_id(edited()) != reviewed:
-        raise Refuse("Something changed since you reviewed (here or online). Review again, then publish.")
-    if docs_dirty():
+    if git("status", "--porcelain", "--", "docs").strip():
         # A leftover local build is safe to redo; anything else in docs/ would be lost.
         build_site(PREVIEW)
         if differences(PREVIEW, SITE / "docs"):
             raise Refuse("docs/ has changes that didn't come from building the site, and publishing "
                          "would overwrite them. Move them into content/ or undo them first.")
-        restore_docs()
+        git("checkout", "-q", "HEAD", "--", "docs")
+        git("clean", "-qfd", "--", "docs")
 
-    ours = False  # whether the newest commit is the one made here
+
+def onto_online(work: Path) -> None:
     try:
-        if git("status", "--porcelain", "--", CONTENT_FILES).strip():
-            names = [line[3:] for line in git("status", "--porcelain", "--", CONTENT_FILES).splitlines()]
-            git("add", "--", CONTENT_FILES)
-            what = ", ".join(n.removeprefix("content/").removesuffix(".md") for n in names)
-            git("commit", "-q", "-m", f"chore(content): update {what}"[:100], "--", CONTENT_FILES)
-            ours = True
-        try:
-            git("rebase", "-q", f"origin/{BRANCH}")
-        except Refuse:
-            clashed = git("diff", "--name-only", "--diff-filter=U").strip()
-            git("rebase", "--abort", check=False)
-            if not clashed:
-                raise
-            raise Refuse("The online copy changed the same text you did, so nothing was published. "
-                         f"Your edits are still here and the online change is untouched:\n{clashed}")
-        build_site(SITE / "docs")
-        # an unchanged site differs only in the feed's build time
-        pages = git("status", "--porcelain", "--", "docs").split()
-        if pages and (ours or pages != ["M", "docs/feed.xml"]):
-            git("add", "-A", "--", "docs")
-            if ours:
-                git("commit", "-q", "--amend", "--no-edit")
-            else:
-                git("commit", "-q", "-m", "chore(site): rebuild pages", "--", "docs")
-                ours = True
+        git("rebase", "-q", ONLINE, cwd=work)
+    except Refuse:
+        clashed = git("diff", "--name-only", "--diff-filter=U", cwd=work).strip()
+        if not clashed:
+            raise
+        raise Refuse("The online copy changed the same text you did, so nothing can be published yet. "
+                     f"Your edits are still here and the online change is untouched:\n{clashed}")
+
+
+def prepare(work: Path, changes: dict[str, bytes | None]) -> str:
+    """Make, in the separate checkout work, the exact commit publishing would send."""
+    head = rev("HEAD")
+    touched = {n.removeprefix("docs/") for n in
+               git("diff", "--name-only", "--no-renames", "HEAD", ONLINE, "--", "docs").splitlines()}
+    if touched:
+        # A page that one side changed and building does not reproduce was edited by hand.
+        onto_online(work)
+        build_site(work.parent / "check", work)
+        by_hand = [n for n in differences(work.parent / "check", work / "docs") if n in touched]
+        if by_hand:
+            raise Refuse("These pages were changed by hand and publishing would erase that, so nothing "
+                         "was published. The change needs to go into content/ first:\n" + "\n".join(by_hand))
+        git("reset", "-q", "--hard", head, cwd=work)
+    for name, data in changes.items():
+        if data is None:
+            (work / name).unlink(missing_ok=True)
         else:
-            restore_docs()
-        if not git("log", "--format=%h", f"origin/{BRANCH}..HEAD").strip():
-            return "Nothing new to publish. Your copy is up to date."
-        git("push", "-q", "origin", f"HEAD:{BRANCH}")
-    except Exception:
-        if ours:
-            git("reset", "-q", "HEAD~1")
-        restore_docs()
-        raise
+            (work / name).parent.mkdir(parents=True, exist_ok=True)
+            (work / name).write_bytes(data)
+    if git("status", "--porcelain", "--", CONTENT_FILES, cwd=work).strip():
+        git("add", "-A", "--", CONTENT_FILES, cwd=work)
+        what = ", ".join(n.removeprefix("content/").removesuffix(".md") for n in changes)
+        git("commit", "-q", "-m", f"chore(content): update {what}"[:100], cwd=work)
+    onto_online(work)
+    build_site(work / "docs", work)
+    pages = git("status", "--porcelain", "--", "docs", cwd=work).split()
+    # an unchanged site differs only in the feed's build time
+    if pages and (pages != ["M", "docs/feed.xml"] or rev("HEAD", work) != rev(ONLINE)):
+        git("add", "-A", "--", "docs", cwd=work)
+        git("commit", "-q", "-m", "chore(site): rebuild pages", cwd=work)
+    return rev("HEAD", work)
+
+
+reviewed: dict = {}  # what the last review showed, and everything it was made from
+
+
+def review() -> dict:
+    check_ready()
+    git("fetch", "-q", "origin", BRANCH)
+    reviewed.clear()
+    seen = {"head": rev("HEAD"), "base": rev(ONLINE), "changes": edits(), "kit": kit_state()}
+    with tempfile.TemporaryDirectory(prefix="bdp-publish-", ignore_cleanup_errors=True) as temp:
+        work = Path(temp) / "site"
+        git("worktree", "add", "-q", "--detach", str(work), "HEAD")
+        try:
+            seen["id"] = prepare(work, seen["changes"])
+        finally:
+            git("worktree", "remove", "--force", str(work), check=False)
+    reviewed.update(seen)
+    kinds = {"A": "added", "D": "removed"}
+    pages = [line.split("\t") for line in git("diff", "--name-status", "--no-renames", seen["base"],
+                                              seen["id"], "--", "docs").splitlines()]
+    return {"id": seen["id"],
+            "diff": git("diff", seen["base"], seen["id"], "--", CONTENT_FILES),
+            "pages": [f"{kinds.get(k, 'changed')} {n.removeprefix('docs/')}" for k, n in pages],
+            "incoming": git("log", "--format=%an: %s", f"HEAD..{ONLINE}").splitlines(),
+            "unsent": git("log", "--format=%an: %s", f"{ONLINE}..HEAD").splitlines()}
+
+
+def publish(wanted: str) -> str:
+    """Send the reviewed commit. This folder is only touched once the push has worked."""
+    check_ready()
+    git("fetch", "-q", "origin", BRANCH)
+    now = {"id": wanted, "head": rev("HEAD"), "base": rev(ONLINE), "changes": edits(), "kit": kit_state()}
+    if now != reviewed:
+        raise Refuse("Something changed since you reviewed (words, pictures or the online copy). "
+                     "Review again, then publish.")
+    sending = wanted != now["base"]
+    if sending:
+        git("push", "-q", "origin", f"{wanted}:refs/heads/{BRANCH}")
+    reviewed.clear()
+    try:
+        # The edits are in the commit just sent, so they can give way to it.
+        tracked = [n for n in now["changes"] if git("ls-files", "--", n)]
+        if tracked:
+            git("checkout", "-q", "HEAD", "--", *tracked)
+        for name in set(now["changes"]) - set(tracked):
+            (SITE / name).unlink()
+        git("reset", "-q", "--keep", wanted)
+    except (Refuse, OSError) as e:
+        raise Refuse("Your changes are online, but this folder couldn't be brought up to date. "
+                     f"It needs sorting out in git.\n{e}")
+    if not sending:
+        return "Nothing new to publish. Your copy is up to date."
     return "Published. The live site updates in a minute or two."
 
 
@@ -539,12 +605,17 @@ def serve(handler, port: int = 0) -> Server:
 
 
 def main() -> None:
-    global preview_url
+    global preview_url, PREVIEW
     parser = argparse.ArgumentParser(description="Edit the site in your browser.")
     parser.add_argument("--no-browser", action="store_true", help="print the address instead of opening it")
     args = parser.parse_args()
 
-    PREVIEW.mkdir(parents=True, exist_ok=True)
+    # Closing the window skips any cleanup, so earlier sessions' previews are cleared here.
+    for old in Path(tempfile.gettempdir()).glob("bdp-preview-*"):
+        if time.time() - old.stat().st_mtime > 86400:
+            shutil.rmtree(old, ignore_errors=True)
+    PREVIEW = Path(tempfile.mkdtemp(prefix="bdp-preview-")) / "site"
+    PREVIEW.mkdir()
     preview = serve(lambda *a: Preview(*a, directory=str(PREVIEW)))
     preview_url = f"http://127.0.0.1:{preview.server_address[1]}/"
     editor = serve(Editor)

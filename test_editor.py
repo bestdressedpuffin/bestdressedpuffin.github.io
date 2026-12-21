@@ -115,7 +115,8 @@ class Editor(unittest.TestCase):
         return run(self.remote, "git", "show", f"main:{file}")
 
     def publish(self):
-        return self.ask("/api/publish", {"id": self.ok("/api/review", {})["id"]})
+        status, data = self.ask("/api/review", {})
+        return self.ask("/api/publish", {"id": data["id"]}) if status == 200 else (status, data)
 
     def assert_kept_unpublished(self, head, remote_head, kicker):
         self.assertEqual(run(self.site, "git", "rev-parse", "HEAD"), head)
@@ -163,6 +164,50 @@ class Editor(unittest.TestCase):
         self.assertEqual(status, 409, data)
         self.assertIn("by hand", page.read_text(encoding="utf-8"))
 
+    def test_publish_does_not_overwrite_a_page_edited_by_hand_online(self):
+        self.change_online("docs/games/y2k/index.html", "</main>", "<!-- by hand --></main>")
+        self.set_kicker("Local kicker")
+        head, remote_head = run(self.site, "git", "rev-parse", "HEAD"), run(self.remote, "git", "rev-parse", "main")
+        status, data = self.publish()
+        self.assertEqual(status, 409, data)
+        self.assertIn("games/y2k/index.html", data["error"])
+        self.assert_kept_unpublished(head, remote_head, "Local kicker")
+
+    # Intent: "a Publish button that shows what changed"
+    def test_a_picture_changed_after_the_review_needs_a_new_review(self):
+        self.set_kicker("Local kicker")
+        reviewed = self.ok("/api/review", {})["id"]
+        remote_head = run(self.remote, "git", "rev-parse", "main")
+        picture = self.site.parent / build.GAMES[0].slug / build.GAMES[0].hero
+        Image.new("RGB", (9, 9), "red").save(picture)
+        status, data = self.ask("/api/publish", {"id": reviewed})
+        self.assertEqual(status, 409, data)
+        self.assertEqual(run(self.remote, "git", "rev-parse", "main"), remote_head)
+
+    def test_a_rejected_push_of_an_edit_already_online_changes_nothing_here(self):
+        self.change_online("content/home.md", "Indie game studio", "Same words")
+        hook = self.remote / "hooks" / "pre-receive"
+        hook.write_text("#!/bin/sh\nexit 1\n", newline="\n")
+        hook.chmod(0o755)
+        self.set_kicker("Same words")
+        head, remote_head = run(self.site, "git", "rev-parse", "HEAD"), run(self.remote, "git", "rev-parse", "main")
+        status, data = self.publish()
+        self.assertEqual(status, 409, data)
+        self.assert_kept_unpublished(head, remote_head, "Same words")
+
+    # Intent: "Page addresses ... must not change"
+    def test_a_published_post_keeps_its_address_when_its_date_changes(self):
+        posts = self.ok("/api/posts?game=y2k")
+        post = next(p for p in posts if p["date"] == "23 October 2026")
+        loaded = self.ok(f"/api/post?game=y2k&post={post['id']}")
+        self.ok("/api/post", {"game": "y2k", "post": post["id"], "version": loaded["version"],
+                              "date": "24 October 2026", "title": "Renamed", "body": loaded["body"]})
+        status, data = self.publish()
+        self.assertEqual(status, 200, data)
+        page = self.online("docs/devlog/y2k/2026-10-23-a-mandatory-orientation-video/index.html")
+        self.assertIn("<h1>Renamed</h1>", page)
+        self.assertIn("24 October 2026", page)
+
     # Intent: "devlog posts (add, edit, date)"
     def test_adding_and_editing_posts_leaves_the_others_alone(self):
         path = self.site / "content" / "y2k" / "DEVLOG.md"
@@ -207,15 +252,17 @@ class Editor(unittest.TestCase):
     # Intent: "A missing picture must fail the build instead of being dropped"
     def test_a_missing_picture_stops_the_build_and_keeps_the_old_site(self):
         devlog = self.site / "content" / "y2k" / "DEVLOG.md"
-        for ref, named in (("img/gone.png", "gone.png"), ("img/two words.png", "two%20words.png")):
-            with self.subTest(ref=ref):
-                devlog.write_bytes(devlog.read_bytes() + f"\n\n![x]({ref})\n".encode())
+        Image.new("RGB", (8, 8)).save(self.site.parent.parent / "outside.png")
+        for text in ("![x](img/gone.png)", "![x](img/two words.png)", "<IMG SRC='img/raw.png'>",
+                     "![x](../../../outside.png)"):
+            with self.subTest(text=text):
+                devlog.write_bytes(devlog.read_bytes() + f"\n\n{text}\n".encode())
                 old = (self.site / "docs" / "index.html").read_bytes()
                 done = subprocess.run([sys.executable, "build.py"], cwd=self.site, capture_output=True, text=True)
                 self.assertNotEqual(done.returncode, 0)
                 self.assertIn("Missing picture", done.stderr)
                 self.assertEqual((self.site / "docs" / "index.html").read_bytes(), old)
-                self.assertFalse((self.site / "docs.building").exists())
+                self.assertEqual(list(self.site.glob("docs*.building")), [])
                 run(self.site, "git", "checkout", "-q", "content")
 
 

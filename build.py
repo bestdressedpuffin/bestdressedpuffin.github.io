@@ -22,6 +22,7 @@ import shutil
 import sys
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
+from html.parser import HTMLParser
 from pathlib import Path
 
 import markdown
@@ -83,6 +84,7 @@ class Post:
     body_md: str
     slug: str = ""
     images: list[str] = field(default_factory=list)
+    section: int | None = None  # which "## " section of DEVLOG.md it came from
 
     @property
     def url(self) -> str:
@@ -122,21 +124,34 @@ def split_heading(h: str) -> tuple[str, str]:
 
 _web_cache: dict[Path, str] = {}
 
+# The editor writes this under a heading whose date or title changed after publishing.
+ADDRESS = re.compile(r"\A\s*<!-- address: ([a-z0-9-]+) -->[ \t]*\n")
+
+
+def web_name(src: Path) -> str:
+    """The file name a picture gets on the site."""
+    return src.name if src.suffix.lower() == ".gif" else src.stem + ".jpg"
+
 
 def web_image(src: Path, game: Game) -> str:
     """Copy a picture into docs/img/<game>/, scaled to MAX_W, return its URL."""
     if src in _web_cache:
         return _web_cache[src]
+    if not src.resolve().is_relative_to(KIT.resolve()):
+        raise BuildError(f"Missing picture for {game.title}: {src} is outside the press kit")
     if not src.is_file():
         raise BuildError(f"Missing picture for {game.title}: {src}")
     dest_dir = OUT / "img" / game.slug
     dest_dir.mkdir(parents=True, exist_ok=True)
-    dest = dest_dir / (src.name if src.suffix.lower() == ".gif" else src.stem + ".jpg")
-    # Web copies are named by stem, so two different pictures could silently replace each other.
+    dest = dest_dir / web_name(src)
+    # Windows ignores case in file names, so two different pictures could silently replace each other.
     url = f"/img/{game.slug}/{dest.name}"
-    twin = next((other for other, taken in _web_cache.items() if taken == url), None)
-    if twin and twin.read_bytes() != src.read_bytes():
-        raise BuildError(f"Two different pictures share the name {dest.stem}: {twin} and {src}. Rename one.")
+    twin = next((other for other, taken in _web_cache.items() if taken.lower() == url.lower()), None)
+    if twin:
+        if twin.read_bytes() != src.read_bytes():
+            raise BuildError(f"Two different pictures share the name {dest.stem}: {twin} and {src}. Rename one.")
+        _web_cache[src] = _web_cache[twin]  # GitHub Pages does not ignore case
+        return _web_cache[src]
     if src.suffix.lower() == ".gif":
         shutil.copy2(src, dest)
     else:
@@ -210,22 +225,26 @@ def load_posts(game: Game) -> None:
     f = devlog / "DEVLOG.md"
     if f.exists():
         text = f.read_text(encoding="utf-8")
-        for sec in re.split(r"^## ", text, flags=re.M)[1:]:
+        for i, sec in enumerate(re.split(r"^## ", text, flags=re.M)[1:]):
             heading, _, body = sec.partition("\n")
             d = parse_date(heading)
             if not d:
                 continue
             label, title = split_heading(heading)
+            pinned = ADDRESS.match(body)
+            if pinned:
+                body = body[pinned.end():]
             body = re.sub(r"\n-{3,}\s*$", "", body.strip())
-            game.posts.append(Post(game, d, label, title, strip_notes(body)))
+            game.posts.append(Post(game, d, label, title, strip_notes(body),
+                                   slug=pinned.group(1) if pinned else "", section=i))
     r = devlog / "RETROSPECTIVE.md"
     if r.exists():
         body = r.read_text(encoding="utf-8")
         body = re.sub(r"^# .*\n", "", body, count=1)
         game.posts.append(Post(game, date(2026, 12, 15), "15 December 2026",
                                f"How it started, how it's going", strip_notes(body.strip())))
-    seen: set[str] = set()
-    for p in sorted(game.posts, key=lambda p: p.day):
+    seen = {p.slug for p in game.posts if p.slug}
+    for p in sorted((p for p in game.posts if not p.slug), key=lambda p: p.day):
         s = f"{p.day.isoformat()}-{slugify(p.title)}"
         while s in seen:
             s += "-2"
@@ -308,11 +327,23 @@ def post_card(p: Post, show_game: bool = True) -> str:
 
 # ---------------------------------------------------------------- build
 
+class Pictures(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.sources: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list) -> None:
+        if tag == "img":
+            self.sources.append(dict(attrs).get("src") or "")
+
+
 def check_pictures() -> None:
     """Fail on any <img> that points at nothing: a reference render_md cannot read
     (a space in the file name, say), or a picture in a pitch or the front page."""
     for f in OUT.rglob("*.html"):
-        for src in re.findall(r'<img\b[^>]*?\ssrc="([^"]*)"', f.read_text(encoding="utf-8")):
+        found = Pictures()
+        found.feed(f.read_text(encoding="utf-8"))
+        for src in found.sources:
             if not (src.startswith("/") and (OUT / src.lstrip("/")).is_file()):
                 raise BuildError(f"Missing picture on page {f.relative_to(OUT).as_posix()}: {src}")
 
@@ -320,7 +351,7 @@ def check_pictures() -> None:
 def build(target: Path = SITE / "docs") -> None:
     """Build into a staging folder, and only then replace target."""
     global OUT
-    OUT = target.with_name(target.name + ".building")
+    OUT = target.with_name(f"{target.name}.{os.getpid()}.building")
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
@@ -428,9 +459,17 @@ document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', e =>
 
     check_pictures()
     n_img = sum(1 for _ in (OUT / "img").rglob("*"))
+    # The last good output is moved aside, not deleted, until the new one is in its place.
+    old = target.with_name(f"{target.name}.{os.getpid()}-old.building")
     if target.exists():
-        shutil.rmtree(target)
-    OUT.rename(target)
+        target.rename(old)
+    try:
+        OUT.rename(target)
+    except OSError:
+        if old.exists():
+            old.rename(target)
+        raise
+    shutil.rmtree(old, ignore_errors=True)
     print(f"Built {len(all_posts)} posts for {len(GAMES)} games, {n_img} pictures, into {target}")
 
 

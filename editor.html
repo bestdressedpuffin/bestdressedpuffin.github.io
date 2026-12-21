@@ -79,14 +79,14 @@ async function api(path, params = {}, body) {
   return data;
 }
 
-// Runs an action with every button off, and shows what went wrong.
+// Runs an action with the whole page locked, so nothing typed or picked meanwhile gets lost.
 async function run(working, action) {
-  const buttons = [...document.querySelectorAll("button")].filter(b => !b.disabled);
-  buttons.forEach(b => b.disabled = true);
+  const locked = [document.querySelector("header"), main];
+  locked.forEach(part => part.inert = true);
   say(working);
   try { await action(); }
   catch (e) { say(e.message === "Failed to fetch" ? "The editor isn't running any more. Start it again with Edit site." : e.message, true); }
-  buttons.forEach(b => b.disabled = false);
+  locked.forEach(part => part.inert = false);
 }
 
 function leaveOk() { return !dirty || confirm("Leave without saving your changes?"); }
@@ -106,7 +106,7 @@ function gamePicker() {
   select.onchange = () => {
     if (!leaveOk()) { select.value = game; return; }
     game = select.value;
-    show(view);
+    run("Opening...", async () => { await show(view); say(""); });
   };
   return el("div", { className: "row" }, select);
 }
@@ -165,10 +165,10 @@ async function devlog() {
       };
       date.box.append(el("div", { className: "row" }, "Or pick one:", calendar));
       if (id !== "new") date.box.append(el("p", { className: "hint" },
-        "Changing the date or title gives the post a new web address."));
+        "A published post keeps its web address when you change its date or title."));
     }
     const body = field("Post", post.body, true,
-      "Blank line between paragraphs. ### makes a heading. A paragraph written entirely in *italics* is treated as a private note and left off the site.");
+      "Blank line between paragraphs. ### makes a heading. A paragraph written entirely in *italics* is left off the website. It is still saved in Git, which others may be able to read.");
     body.input.className = "tall";
     const saveNow = async () => {
       const saved = await api("/api/post", {}, { game, post: id, version: post.version,
@@ -272,8 +272,8 @@ document.querySelector("#publish").onclick = () => {
         pre.append(el("span", { className: line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : "" }, line + "\n"));
       main.append(el("h3", {}, "Your changes to the words"), pre);
     }
-    section("Pages and pictures that differ from the published copy on this PC", r.pages);
-    const nothing = !r.diff && !r.pages.length && !r.unsent.length;
+    section("Pages and pictures that will change online", r.pages);
+    const nothing = !r.diff && !r.pages.length && !r.unsent.length && !r.incoming.length;
     const go = el("button", { className: "main", disabled: nothing, onclick: () => run("Publishing...", async () => {
       const done = await api("/api/publish", {}, { id: r.id });
       await show("front");
