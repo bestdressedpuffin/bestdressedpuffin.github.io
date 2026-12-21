@@ -229,12 +229,16 @@ def save_post(slug: str, post: str, version: str, date: str, title: str, body: s
 def kit_pictures(slug: str) -> list[dict]:
     """Every picture a post of this game can point at, newest names first."""
     base = KIT / slug
-    found = []
+    found, seen = [], set()
     for folder in (base / "devlog" / "img", base / "art"):
         for f in folder.rglob("*"):
             ref = Path(os.path.relpath(f, base / "devlog")).as_posix()
             # a space or bracket would end the markdown link early
-            if f.suffix.lower() in PICTURE_TYPES and not re.search(r"[\s()]", ref):
+            if f.suffix.lower() not in PICTURE_TYPES or re.search(r"[\s()]", ref):
+                continue
+            same = (f.name.lower(), f.stat().st_size)  # the kit keeps copies of one shot in several folders
+            if same not in seen:
+                seen.add(same)
                 found.append({"ref": ref, "name": f.name})
     return sorted(found, key=lambda p: p["name"], reverse=True)
 

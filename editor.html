@@ -189,18 +189,24 @@ function spoken(day) {
 
 async function pictures(form, body) {
   const grid = el("div", { className: "pictures" });
+  const caption = el("input", { type: "text" });
   const insert = ref => {
-    const caption = prompt("Caption for this picture", "");
-    if (caption === null) return;
+    const words = caption.value.replace(/[\[\]]/g, "").trim();
+    if (!words) {
+      say("Write a caption for the picture first, then click the picture.", true);
+      caption.focus();
+      return;
+    }
     const before = body.value.slice(0, body.selectionStart).replace(/\n*$/, "");
     const after = body.value.slice(body.selectionEnd).replace(/^\n*/, "");
-    body.value = (before ? before + "\n\n" : "") + "![" + caption.replace(/[\[\]]/g, "") + "](" + ref + ")" + (after ? "\n\n" + after : "");
+    body.value = (before ? before + "\n\n" : "") + "![" + words + "](" + ref + ")" + (after ? "\n\n" + after : "");
     dirty = true;
+    caption.value = "";
     say("Picture added to the post. Save the post to keep it.");
   };
   const load = async () => {
     const found = await api("/api/pictures", { game });
-    grid.replaceChildren(...found.map(p => el("button", { type: "button", title: "Put this picture in the post", onclick: () => insert(p.ref) },
+    grid.replaceChildren(...found.map(p => el("button", { type: "button", title: p.ref, onclick: () => insert(p.ref) },
       el("img", { loading: "lazy", alt: "", src: "/picture?" + new URLSearchParams({ t: TOKEN, game, ref: p.ref }) }), p.name)));
   };
   const file = el("input", { type: "file", accept: ".jpg,.jpeg,.png,.gif,.webp", ariaLabel: "Add a new picture to the press kit" });
@@ -211,12 +217,14 @@ async function pictures(form, body) {
       const added = await api("/api/upload", { game, name: picked.name }, picked);
       await load();
       say("Added to the press kit.");
-      insert(added.ref);
+      if (caption.value.trim()) insert(added.ref);
+      else say("Added to the press kit. Write a caption and click it to put it in the post.");
     });
     file.value = "";
   };
   form.append(el("label", {}, "Pictures from the press kit"),
-    el("p", { className: "hint" }, "Click one to put it in the post where your cursor is. Newest names first."),
+    el("p", { className: "hint" }, "Write a caption, then click a picture to put it in the post where your cursor is. Newest names first."),
+    el("label", {}, "Caption", caption),
     el("div", { className: "row" }, "Add a new one:", file), grid);
   await load();
 }
