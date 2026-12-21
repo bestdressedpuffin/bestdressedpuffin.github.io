@@ -46,10 +46,6 @@ class Refuse(Exception):
 
 # ---------------------------------------------------------------- content files
 
-def version_of(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def read(path: Path) -> tuple[str, str, str]:
     """Return (text with \\n endings, the file's own line ending, version)."""
     data = path.read_bytes()
