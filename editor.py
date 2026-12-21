@@ -459,8 +459,8 @@ def unsent_pictures(made: str, head: str, online: str) -> set[str]:
     if git("rev-list", "--merges", f"{online}..{head}").strip():
         # rebasing drops a merge commit, and with it anything only the merge changed
         raise Refuse("There is a merge commit here that isn't online yet, and publishing could lose what "
-                     "it changed, so nothing was published. Sort out the merge in Git first, for example by "
-                     "rebasing it, then press Publish again.")
+                     "it changed, so nothing was published. Keep what the merge changed when you sort it out "
+                     "in Git (a plain rebase would drop it), then press Publish again.")
     since = git("merge-base", head, online).strip()
     restored = [name for name in git("diff", "--name-only", "--no-renames", "--diff-filter=D", since, head,
                                      "--", "docs").splitlines() if blob(made, name)]
