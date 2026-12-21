@@ -281,7 +281,7 @@ document.querySelector("#publish").onclick = () => {
     const ready = () => Object.keys(picked).length === r.choices.length;
     if (r.choices.length)
       main.append(el("h3", {}, "Choose which picture to keep"), el("p", { className: "hint" },
-        "The website's picture differs from what the press kit makes now. If you keep the website's, you'll be asked again the next time you publish."));
+        "The website's picture differs from what the press kit makes now, and changes online only if you use the press kit's. If you keep the website's, you'll be asked again the next time you publish."));
     for (const c of r.choices) {
       const version = (value, words, src) => {
         const radio = el("input", { type: "radio", name: c.name, value });
@@ -295,7 +295,7 @@ document.querySelector("#publish").onclick = () => {
       main.append(el("fieldset", {}, el("legend", {}, c.name.replace("docs/", "")), el("div", { className: "versions" },
         version("website", "Keep the website's", c.website), version("kit", "Use the press kit's", c.kit))));
     }
-    const nothing = !r.diff && !r.pages.length && !r.unsent.length && !r.incoming.length;
+    const nothing = !r.choices.length && !r.diff && !r.pages.length && !r.unsent.length && !r.incoming.length;
     const go = el("button", { className: "main", disabled: nothing || !ready(), onclick: () => run("Publishing...", async () => {
       const done = await api("/api/publish", {}, { id: r.id, pictures: picked });
       await show("front");

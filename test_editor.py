@@ -7,6 +7,7 @@ build is quick; the pictures are small ones made at every path those files point
 at, so no real press kit is needed.
 """
 import hashlib
+import base64
 import json
 import os
 import re
@@ -143,6 +144,11 @@ class Editor(unittest.TestCase):
         run(self.other, "git", "commit", "-qam", "online picture")
         run(self.other, "git", "push", "-q")
         return picture.read_bytes()
+
+    def commit_picture(self, published, make):
+        """A commit made here, not yet online, holding what make leaves at the published path."""
+        make()
+        run(self.site, "git", "commit", "-qam", "local picture")
 
     def choose(self, name, choice):
         review = self.ok("/api/review", {})
@@ -342,17 +348,45 @@ class Editor(unittest.TestCase):
 
     # Intent: "Show both pictures and let me choose"
     def test_a_picture_replaced_online_is_kept_when_chosen(self):
-        published, _ = self.published_picture()
+        published, source = self.published_picture()
         name = published.relative_to(self.site).as_posix()
         theirs = self.replace_online(published)
+        Image.new("RGB", (8, 8), "green").save(source)  # a version the repository has never held
         remote_head = run(self.remote, "git", "rev-parse", "main")
         status, data = self.publish()
         self.assertEqual(status, 409, data)
         self.assertEqual(run(self.remote, "git", "rev-parse", "main"), remote_head)
+        offered = self.ok("/api/review", {})
+        self.assertNotIn(name.removeprefix("docs/"), " ".join(offered["pages"]))
+        kit = base64.b64decode(offered["choices"][0]["kit"].split(",")[1])
+        unchosen = subprocess.run(["git", "hash-object", "--stdin"], cwd=self.remote, input=kit, check=True,
+                                  capture_output=True).stdout.decode().strip()
         status, data = self.choose(name, "website")
         self.assertEqual(status, 200, data)
+        self.assertNotIn(unchosen, run(self.remote, "git", "rev-list", "--objects", "main"))
         self.assertEqual(self.online_bytes(name), theirs)
         self.assertEqual(published.read_bytes(), theirs)
+
+    def test_an_unsent_commit_with_its_own_picture_stops_publishing(self):
+        published, _ = self.published_picture()
+        self.commit_picture(published, lambda: Image.new("RGB", (8, 8), "purple").save(published))
+        head, remote_head = run(self.site, "git", "rev-parse", "HEAD"), run(self.remote, "git", "rev-parse", "main")
+        status, data = self.ask("/api/review", {})
+        self.assertEqual(status, 409, data)
+        self.assertIn(published.name, data["error"])
+        self.assertEqual(run(self.site, "git", "rev-parse", "HEAD"), head)
+        self.assertEqual(run(self.remote, "git", "rev-parse", "main"), remote_head)
+
+    def test_the_website_picture_cannot_be_kept_over_an_unsent_press_kit_one(self):
+        published, source = self.published_picture()
+        name = published.relative_to(self.site).as_posix()
+        Image.new("RGB", (8, 8), "purple").save(source)
+        self.commit_picture(published, lambda: run(self.site, sys.executable, "build.py"))
+        remote_head = run(self.remote, "git", "rev-parse", "main")
+        status, data = self.choose(name, "website")
+        self.assertEqual(status, 409, data)
+        self.assertEqual(run(self.remote, "git", "rev-parse", "main"), remote_head)
+        self.assertEqual(self.choose(name, "kit")[0], 200)
 
     def test_a_picture_changed_both_online_and_in_the_kit_is_asked_about(self):
         published, source = self.published_picture()

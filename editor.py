@@ -422,29 +422,49 @@ def hand_made(work: Path, commit: str, page: str) -> bool:
     return was != built
 
 
-def replaced_by(made: str, head: str, online: str) -> tuple[dict[str, str], dict[str, list[str]]]:
-    """What made would overwrite: published pictures, each with the commit holding the version
-    now in place, and other built files, listed by the snapshot that holds them."""
-    unsent = git("diff", "--name-only", git("merge-base", head, online).strip(), head, "--", "docs/img").splitlines()
-    pictures: dict[str, str] = {}
+def replaced_by(made: str, head: str, online: str) -> tuple[list[str], dict[str, list[str]]]:
+    """What made would overwrite: the website's pictures, and other built files listed by the
+    snapshot that holds them."""
+    pictures: list[str] = []
     pages: dict[str, list[str]] = {}
-    for snapshot in (online, head):
+    for snapshot in dict.fromkeys((online, head)):  # the same commit when nothing is unsent
         for line in git("diff", "--name-status", "--no-renames", "--diff-filter=MD", snapshot, made, "--",
                         "docs").splitlines():
             kind, name = line.split("\t")
             if kind == "M" and name.startswith("docs/img/"):
-                # an older copy of a picture here that was never edited here is not something to keep
-                if snapshot == online or name in unsent:
-                    pictures.setdefault(name, snapshot)
+                if snapshot == online:
+                    pictures.append(name)
             else:
                 pages.setdefault(snapshot, []).append(name)
     return pictures, pages
 
 
-def prepare(work: Path, changes: dict[str, bytes | None]) -> tuple[str, dict[str, str], dict[str, str]]:
+def blob(commit: str, name: str) -> str:
+    return "".join(git("ls-tree", commit, "--", name).split()[2:3])
+
+
+def unsent_pictures(made: str, head: str, online: str) -> set[str]:
+    """Publishing sends the history of commits made here, so look at every picture version in it.
+    Refuses one that is neither the website's nor the press kit's, which would be replaced unseen,
+    and returns the names whose press kit version is already in that history."""
+    sent_anyway, other = set(), set()
+    for line in git("log", "--format=", "--raw", "--no-abbrev", "--no-renames", f"{online}..{head}", "--",
+                    "docs/img").splitlines():
+        meta, name = line.split("\t")
+        version = meta.split()[3]
+        if not version.strip("0") or version == blob(online, name):
+            continue
+        (sent_anyway if version == blob(made, name) else other).add(name)
+    if other:
+        raise Refuse("A commit here that isn't online yet holds its own version of these pictures, so "
+                     "nothing was published. It needs sorting out in git first:\n" + "\n".join(sorted(other)))
+    return sent_anyway
+
+
+def prepare(work: Path, changes: dict[str, bytes | None]) -> tuple[str, dict[str, str], list[str], set[str]]:
     """Make, in the separate checkout work, the exact commit publishing would send.
-    Returns it with the pictures it was built from and their digests, and the published
-    pictures it would replace."""
+    Returns it with the pictures it was built from and their digests, the website's pictures
+    it would replace, and those of them that can't be kept."""
     head, online = rev("HEAD"), rev(ONLINE)
     for name, data in changes.items():
         if data is None:
@@ -467,6 +487,7 @@ def prepare(work: Path, changes: dict[str, bytes | None]) -> tuple[str, dict[str
     else:
         git("checkout", "-q", "--", "docs", cwd=work)
     made = rev("HEAD", work)
+    sent_anyway = unsent_pictures(made, head, online)
     pictures, pages = replaced_by(made, head, online)
     by_hand = set()
     for snapshot, names in pages.items():
@@ -474,7 +495,7 @@ def prepare(work: Path, changes: dict[str, bytes | None]) -> tuple[str, dict[str
     if by_hand:
         raise Refuse("These pages were changed by hand and publishing would erase that, so nothing "
                      "was published. The change needs to go into content/ or the press kit first:\n" + "\n".join(sorted(by_hand)))
-    return made, json.loads(used.read_text(encoding="utf-8")), pictures
+    return made, json.loads(used.read_text(encoding="utf-8")), pictures, sent_anyway
 
 
 def data_url(commit: str, name: str) -> str:
@@ -485,15 +506,15 @@ def data_url(commit: str, name: str) -> str:
     return f"data:image/{kind};base64," + base64.b64encode(done.stdout).decode("ascii")
 
 
-def with_pictures(commit: str, keep: dict[str, str]) -> str:
-    """commit, followed by one that puts back the published version of these pictures."""
+def with_pictures(commit: str, online: str, names: list[str]) -> str:
+    """commit remade with the website's version of these pictures. The rebuild commit is amended,
+    not followed, so the press kit versions that weren't chosen are never sent."""
     with tempfile.TemporaryDirectory(prefix="bdp-publish-", ignore_cleanup_errors=True) as temp:
         work = Path(temp) / "site"
         git("worktree", "add", "-q", "--detach", str(work), commit)
         try:
-            for name, holder in keep.items():
-                git("checkout", "-q", holder, "--", name, cwd=work)
-            git("commit", "-q", "-m", "chore(site): keep published pictures", cwd=work)
+            git("checkout", "-q", online, "--", *names, cwd=work)
+            git("commit", "-q", "--amend", "--no-edit", "--allow-empty", cwd=work)
             return rev("HEAD", work)
         finally:
             git("worktree", "remove", "--force", str(work), check=False)
@@ -511,19 +532,20 @@ def review() -> dict:
         work = Path(temp) / "site"
         git("worktree", "add", "-q", "--detach", str(work), "HEAD")
         try:
-            seen["id"], seen["inputs"], pictures = prepare(work, seen["changes"])
+            seen["id"], seen["inputs"], pictures, sent_anyway = prepare(work, seen["changes"])
         finally:
             git("worktree", "remove", "--force", str(work), check=False)
-    choices = [{"name": name, "website": data_url(holder, name), "kit": data_url(seen["id"], name)}
-               for name, holder in sorted(pictures.items())]
-    reviewed.update(seen, pictures=pictures)
+    choices = [{"name": name, "website": data_url(seen["base"], name), "kit": data_url(seen["id"], name)}
+               for name in pictures]
+    reviewed.update(seen, pictures=pictures, sent_anyway=sent_anyway)
     kinds = {"A": "added", "D": "removed"}
     pages = [line.split("\t") for line in git("diff", "--name-status", "--no-renames", seen["base"],
                                               seen["id"], "--", "docs").splitlines()]
     return {"id": seen["id"],
             "choices": choices,
             "diff": git("diff", seen["base"], seen["id"], "--", ".", ":(exclude)docs"),
-            "pages": [f"{kinds.get(k, 'changed')} {n.removeprefix('docs/')}" for k, n in pages],
+            # a picture still to be chosen is not a definite change
+            "pages": [f"{kinds.get(k, 'changed')} {n.removeprefix('docs/')}" for k, n in pages if n not in pictures],
             "incoming": git("log", "--format=%an: %s", f"HEAD..{ONLINE}").splitlines(),
             "unsent": git("log", "--format=%an: %s", f"{ONLINE}..HEAD").splitlines()}
 
@@ -543,15 +565,20 @@ def publish(wanted: str, choices: dict[str, str]) -> str:
     git("fetch", "-q", "origin", BRANCH)
     now = {"id": wanted, "head": rev("HEAD"), "base": rev(ONLINE), "changes": edits(),
            "inputs": digests(reviewed.get("inputs", ()))}
-    if now != {k: v for k, v in reviewed.items() if k != "pictures"}:
+    if now != {k: v for k, v in reviewed.items() if k not in ("pictures", "sent_anyway")}:
         raise Refuse("Something changed since you reviewed (words, pictures or the online copy). "
                      "Review again, then publish.")
     pictures = reviewed["pictures"]
     if set(choices) != set(pictures) or not set(choices.values()) <= {"website", "kit"}:
         raise Refuse("Choose which version of each picture to keep, then publish.")
-    keep = {name: pictures[name] for name, choice in choices.items() if choice == "website"}
+    keep = sorted(name for name, choice in choices.items() if choice == "website")
+    stuck = [name for name in keep if name in reviewed["sent_anyway"]]
+    if stuck:
+        raise Refuse("A commit here that isn't online yet already holds the press kit version, so keeping "
+                     "the website's would still send it. Use the press kit's, or sort out that commit in git:\n"
+                     + "\n".join(stuck))
     if keep:
-        wanted = with_pictures(wanted, keep)
+        wanted = with_pictures(wanted, now["base"], keep)
     sending = wanted != now["base"]
     if sending:
         git("push", "-q", "origin", f"{wanted}:refs/heads/{BRANCH}")
