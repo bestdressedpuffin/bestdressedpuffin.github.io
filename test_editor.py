@@ -390,6 +390,29 @@ class Editor(unittest.TestCase):
         self.commit_picture(published, published.unlink)
         self.assert_review_refused(published.name)
 
+    def test_publish_does_not_restore_a_picture_removed_online(self):
+        published, _ = self.published_picture()
+        name = published.relative_to(self.site).as_posix()
+        run(self.other, "git", "rm", "-q", name)
+        run(self.other, "git", "commit", "-qm", "remove picture")
+        run(self.other, "git", "push", "-q")
+        self.set_kicker("Local kicker")
+        remote_head = run(self.remote, "git", "rev-parse", "main")
+        status, data = self.publish()
+        self.assertEqual(status, 409, data)
+        self.assertIn(name, data["error"])
+        self.assertEqual(run(self.remote, "git", "rev-parse", "main"), remote_head)
+
+    def test_review_moves_no_other_branch(self):
+        run(self.site, "git", "config", "rebase.updateRefs", "true")
+        (self.site / "style.css").write_text("body{}\n", encoding="utf-8")
+        run(self.site, "git", "commit", "-qam", "unsent")
+        run(self.site, "git", "branch", "kept")
+        self.change_online("content/home.md", "Indie game studio", "Newer studio")
+        kept = run(self.site, "git", "rev-parse", "kept")
+        self.ok("/api/review", {})
+        self.assertEqual(run(self.site, "git", "rev-parse", "kept"), kept)
+
     def test_an_unsent_merge_commit_stops_publishing(self):
         published, _ = self.published_picture()
         run(self.site, "git", "checkout", "-q", "-b", "side")
@@ -447,6 +470,11 @@ class Editor(unittest.TestCase):
         status, data = self.publish()
         self.assertEqual(status, 200, data)
         self.assertFalse(picture.exists())
+        version = self.ok(f"/api/post?game=y2k&post={saved}")["version"]
+        self.ok("/api/post", post | {"post": saved, "version": version, "body": "![x](../../shared.png)"})
+        status, data = self.publish()
+        self.assertEqual(status, 200, data)
+        self.assertTrue(picture.exists())
 
     def test_a_picture_changed_while_the_review_is_made_needs_a_new_review(self):
         shared = self.site.parent / "shared.png"

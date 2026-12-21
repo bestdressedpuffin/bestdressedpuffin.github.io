@@ -384,7 +384,8 @@ def check_ready() -> None:
 
 def onto_online(work: Path) -> None:
     try:
-        git("rebase", "-q", ONLINE, cwd=work)
+        # this checkout shares the branches, which rebase.updateRefs would move
+        git("-c", "rebase.updateRefs=false", "rebase", "-q", ONLINE, cwd=work)
     except Refuse:
         clashed = git("diff", "--name-only", "--diff-filter=U", cwd=work).strip()
         if not clashed:
@@ -394,7 +395,8 @@ def onto_online(work: Path) -> None:
 
 
 def changed_by_hand(work: Path, snapshot: str, pages: list[str]) -> set[str]:
-    """Of these pages, those snapshot holds in a form their own source would not have built."""
+    """Of these pages, those snapshot holds in a form their own source would not have built,
+    including ones it removed although their source still builds them."""
     made_by: dict[str, list[str]] = {}
     for page in pages:
         commit = git("log", "-1", "--format=%H", snapshot, "--", page).strip()
@@ -408,7 +410,10 @@ def changed_by_hand(work: Path, snapshot: str, pages: list[str]) -> set[str]:
             raise Refuse("Couldn't check that these pages weren't changed by hand, because the version that "
                          "made them no longer builds (a picture may have left the press kit):\n"
                          + "\n".join(group) + f"\n{e}")
-        by_hand |= {p for p in group if not (work / p).is_file() or hand_made(work, commit, p)}
+        for p in group:
+            built = (work / p).is_file()
+            if (not built or hand_made(work, commit, p)) if blob(commit, p) else built:
+                by_hand.add(p)
     return by_hand
 
 
@@ -424,13 +429,16 @@ def hand_made(work: Path, commit: str, page: str) -> bool:
 
 def replaced_by(made: str, head: str, online: str) -> tuple[list[str], dict[str, list[str]]]:
     """What made would overwrite: the website's pictures, and other built files listed by the
-    snapshot that holds them."""
+    snapshot that holds them, or that removed them."""
     pictures: list[str] = []
     pages: dict[str, list[str]] = {}
     for snapshot in dict.fromkeys((online, head)):  # the same commit when nothing is unsent
-        for line in git("diff", "--name-status", "--no-renames", "--diff-filter=MD", snapshot, made, "--",
+        for line in git("diff", "--name-status", "--no-renames", "--diff-filter=AMD", snapshot, made, "--",
                         "docs").splitlines():
             kind, name = line.split("\t")
+            # an added file matters only if the website once had it; unpublished removals are checked apart
+            if kind == "A" and (snapshot != online or not git("log", "-1", "--format=%H", online, "--", name)):
+                continue
             if kind == "M" and name.startswith("docs/img/"):
                 if snapshot == online:
                     pictures.append(name)
@@ -451,7 +459,8 @@ def unsent_pictures(made: str, head: str, online: str) -> set[str]:
     if git("rev-list", "--merges", f"{online}..{head}").strip():
         # rebasing drops a merge commit, and with it anything only the merge changed
         raise Refuse("There is a merge commit here that isn't online yet, and publishing could lose what "
-                     "it changed, so nothing was published. Push it with git first.")
+                     "it changed, so nothing was published. Sort out the merge in Git first, for example by "
+                     "rebasing it, then press Publish again.")
     since = git("merge-base", head, online).strip()
     restored = [name for name in git("diff", "--name-only", "--no-renames", "--diff-filter=D", since, head,
                                      "--", "docs").splitlines() if blob(made, name)]
