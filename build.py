@@ -15,7 +15,9 @@ leaves docs/ as it was. To edit with forms and publish, run "Edit site.cmd".
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
+import io
 import json
 import os
 import re
@@ -124,6 +126,7 @@ def split_heading(h: str) -> tuple[str, str]:
 
 
 _web_cache: dict[Path, str] = {}
+_read: dict[Path, str] = {}  # digest of the bytes each picture was built from
 
 # The editor writes this under a heading whose date or title changed after publishing.
 ADDRESS = re.compile(r"\A\s*<!-- address: ([a-z0-9-]+) -->[ \t]*\n")
@@ -142,6 +145,8 @@ def web_image(src: Path, game: Game) -> str:
         raise BuildError(f"Missing picture for {game.title}: {src} is outside the press kit")
     if not src.is_file():
         raise BuildError(f"Missing picture for {game.title}: {src}")
+    data = src.read_bytes()
+    _read[src] = hashlib.sha256(data).hexdigest()
     dest_dir = OUT / "img" / game.slug
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / web_name(src)
@@ -149,14 +154,14 @@ def web_image(src: Path, game: Game) -> str:
     url = f"/img/{game.slug}/{dest.name}"
     twin = next((other for other, taken in _web_cache.items() if taken.lower() == url.lower()), None)
     if twin:
-        if twin.read_bytes() != src.read_bytes():
+        if _read[twin] != _read[src]:
             raise BuildError(f"Two different pictures share the name {dest.stem}: {twin} and {src}. Rename one.")
         _web_cache[src] = _web_cache[twin]  # GitHub Pages does not ignore case
         return _web_cache[src]
     if src.suffix.lower() == ".gif":
-        shutil.copy2(src, dest)
+        dest.write_bytes(data)
     else:
-        with Image.open(src) as im:
+        with Image.open(io.BytesIO(data)) as im:
             im = im.convert("RGB")
             if im.width > MAX_W:
                 im = im.resize((MAX_W, round(im.height * MAX_W / im.width)), Image.LANCZOS)
@@ -477,14 +482,14 @@ document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', e =>
         raise
     shutil.rmtree(old, ignore_errors=True)
     if used:
-        used.write_text(json.dumps([str(src) for src in _web_cache]), encoding="utf-8")
+        used.write_text(json.dumps({str(src): digest for src, digest in _read.items()}), encoding="utf-8")
     print(f"Built {len(all_posts)} posts for {len(GAMES)} games, {n_img} pictures, into {target}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build the Best Dressed Puffin website.")
     parser.add_argument("--out", type=Path, default=SITE / "docs", help="folder to build into (default: docs)")
-    parser.add_argument("--used", type=Path, help="write the list of pictures read to this file")
+    parser.add_argument("--used", type=Path, help="write the pictures read, with their digests, to this file")
     args = parser.parse_args()
     try:
         build(args.out.resolve(), args.used)

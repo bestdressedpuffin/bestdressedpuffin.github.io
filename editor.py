@@ -407,14 +407,27 @@ def changed_by_hand(work: Path, snapshot: str, pages: list[str]) -> set[str]:
             raise Refuse("Couldn't check that these pages weren't changed by hand, because the version that "
                          "made them no longer builds (a picture may have left the press kit):\n"
                          + "\n".join(group) + f"\n{e}")
-        by_hand |= {p for p in group if not (work / p).is_file()
-                    or git("show", f"{commit}:{p}") != (work / p).read_text(encoding="utf-8")}
+        by_hand |= {p for p in group if not (work / p).is_file() or hand_made(work, commit, p)}
     return by_hand
 
 
-def prepare(work: Path, changes: dict[str, bytes | None]) -> tuple[str, list[str]]:
+def hand_made(work: Path, commit: str, page: str) -> bool:
+    """Whether commit holds page in another form than the one just built from its source in work."""
+    if page.startswith("docs/img/"):
+        # The press kit isn't in Git, so a different picture may only mean the kit's has changed since.
+        # It was replaced by hand when the kit still makes a version that commit history moved away from.
+        built = git("hash-object", page, cwd=work).strip()
+        return (built != rev(f"{commit}:{page}")
+                and built in git("log", "--format=", "--raw", "--no-abbrev", commit, "--", page).split())
+    was, built = git("show", f"{commit}:{page}"), (work / page).read_text(encoding="utf-8")
+    if page == "docs/feed.xml":  # its build time changes on every run
+        was, built = (re.sub(r"<updated>[^<]*</updated>", "", t, count=1) for t in (was, built))
+    return was != built
+
+
+def prepare(work: Path, changes: dict[str, bytes | None]) -> tuple[str, dict[str, str]]:
     """Make, in the separate checkout work, the exact commit publishing would send.
-    Returns it with the pictures it was built from."""
+    Returns it with the pictures it was built from and their digests."""
     head, online = rev("HEAD"), rev(ONLINE)
     for name, data in changes.items():
         if data is None:
@@ -440,11 +453,11 @@ def prepare(work: Path, changes: dict[str, bytes | None]) -> tuple[str, list[str
     by_hand = set()
     for snapshot in {head, online}:
         replaced = git("diff", "--name-only", "--no-renames", "--diff-filter=MD", snapshot, made, "--",
-                       "docs", ":(exclude)docs/img", ":(exclude)docs/feed.xml").splitlines()
+                       "docs").splitlines()
         by_hand |= changed_by_hand(work, snapshot, replaced)
     if by_hand:
         raise Refuse("These pages were changed by hand and publishing would erase that, so nothing "
-                     "was published. The change needs to go into content/ first:\n" + "\n".join(sorted(by_hand)))
+                     "was published. The change needs to go into content/ or the press kit first:\n" + "\n".join(sorted(by_hand)))
     return made, json.loads(used.read_text(encoding="utf-8"))
 
 
@@ -460,10 +473,9 @@ def review() -> dict:
         work = Path(temp) / "site"
         git("worktree", "add", "-q", "--detach", str(work), "HEAD")
         try:
-            seen["id"], pictures = prepare(work, seen["changes"])
+            seen["id"], seen["inputs"] = prepare(work, seen["changes"])
         finally:
             git("worktree", "remove", "--force", str(work), check=False)
-    seen["inputs"] = digests(pictures)
     reviewed.update(seen)
     kinds = {"A": "added", "D": "removed"}
     pages = [line.split("\t") for line in git("diff", "--name-status", "--no-renames", seen["base"],
@@ -475,8 +487,17 @@ def review() -> dict:
             "unsent": git("log", "--format=%an: %s", f"{ONLINE}..HEAD").splitlines()}
 
 
+def folder_state() -> tuple:
+    """What bringing this folder up to date could write over. Words files are compared one by one."""
+    changed = git("status", "--porcelain", "-z", "--untracked-files=all", "--", ".",
+                  ":(exclude,glob)content/**/*.md")
+    return (git("rev-parse", "--abbrev-ref", "HEAD"), rev("HEAD"), git("diff", "--cached", "--raw"),
+            changed, digests(str(SITE / entry[3:]) for entry in changed.split("\0") if entry))
+
+
 def publish(wanted: str) -> str:
     """Send the reviewed commit. This folder is only touched once the push has worked."""
+    before = folder_state()
     check_ready()
     git("fetch", "-q", "origin", BRANCH)
     now = {"id": wanted, "head": rev("HEAD"), "base": rev(ONLINE), "changes": edits(),
@@ -491,6 +512,9 @@ def publish(wanted: str) -> str:
     done = ("Published. The live site updates in a minute or two." if sending
             else "Nothing new to publish.")
     try:
+        if folder_state() != before:
+            return (f"{done}\nThis folder changed while publishing, so it was left as it is. "
+                    "Review again to see what differs.")
         newer = bring_up_to_date(now["head"], wanted, now["changes"])
     except (Refuse, OSError) as e:
         return f"{done}\nThis folder couldn't be brought up to date, so it needs sorting out in git.\n{e}"
@@ -501,13 +525,10 @@ def publish(wanted: str) -> str:
 
 
 def bring_up_to_date(head: str, sent: str, changes: dict[str, bytes | None]) -> list[str]:
-    """Move this folder to the commit just sent, keeping anything saved since the review."""
-    if rev("HEAD") != head:
-        return ["a new commit"]
+    """Move this folder to the commit just sent, keeping words saved since the review."""
     current = edits()
     newer = {n for n in current.keys() | changes.keys() if current.get(n) != changes.get(n)}
-    newer |= set(git("diff", "--name-only", "HEAD", "--", ".", ":(exclude)docs",
-                     ":(exclude,glob)content/**/*.md").splitlines())
+    newer |= set(git("ls-files", "--others", "--exclude-standard", "--", ".", ":(exclude)docs").splitlines())
     git("reset", "-q", "--mixed", sent)
     for name in git("diff", "--name-only", "--no-renames", head, sent, "--", ".", ":(exclude)docs").splitlines():
         if name in newer:

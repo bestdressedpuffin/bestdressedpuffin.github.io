@@ -291,6 +291,67 @@ class Editor(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("claim the web address same", done.stderr)
 
+    def test_a_page_edited_while_publishing_leaves_the_folder_alone(self):
+        page = self.site / "docs" / "index.html"
+        hook = self.remote / "hooks" / "pre-receive"
+        hook.write_text(f"#!/bin/sh\necho '<!-- meanwhile -->' >> '{page.as_posix()}'\n", newline="\n")
+        hook.chmod(0o755)
+        self.set_kicker("Sent kicker")
+        head = run(self.site, "git", "rev-parse", "HEAD")
+        status, data = self.publish()
+        self.assertEqual(status, 200, data)
+        self.assertIn("left as it is", data["message"])
+        self.assertIn("<!-- meanwhile -->", page.read_text(encoding="utf-8"))
+        self.assertEqual(run(self.site, "git", "rev-parse", "HEAD"), head)
+        self.assertIn("Sent kicker", self.online("content/home.md"))
+
+    def assert_refused_for(self, page):
+        run(self.site, "git", "pull", "-q", "origin", "main")
+        self.set_kicker("Local kicker")
+        head, remote_head = run(self.site, "git", "rev-parse", "HEAD"), run(self.remote, "git", "rev-parse", "main")
+        status, data = self.publish()
+        self.assertEqual(status, 409, data)
+        self.assertIn(page, data["error"])
+        self.assert_kept_unpublished(head, remote_head, "Local kicker")
+
+    def test_publish_does_not_overwrite_a_picture_replaced_by_hand(self):
+        picture = sorted((self.other / "docs" / "img" / "y2k").glob("*.jpg"))[0]
+        Image.new("RGB", (8, 8), "purple").save(picture)
+        run(self.other, "git", "commit", "-qam", "online picture")
+        run(self.other, "git", "push", "-q")
+        self.assert_refused_for(f"docs/img/y2k/{picture.name}")
+
+    def test_publish_does_not_overwrite_a_feed_entry_edited_by_hand(self):
+        self.change_online("docs/feed.xml", "</entry>", "<summary>By hand</summary></entry>")
+        self.assert_refused_for("docs/feed.xml")
+
+    # Intent: "pictures from the press kit"
+    def test_a_replaced_press_kit_picture_publishes(self):
+        published = sorted((self.site / "docs" / "img" / "y2k").glob("*.jpg"))[0]
+        source = next(f for f in (self.site.parent / "y2k").rglob(published.stem + ".*"))
+        Image.new("RGB", (8, 8), "purple").save(source)
+        before = published.read_bytes()
+        status, data = self.publish()
+        self.assertEqual(status, 200, data)
+        self.assertNotEqual(published.read_bytes(), before)
+
+    def test_a_picture_changed_while_the_review_is_made_needs_a_new_review(self):
+        shared = self.site.parent / "shared.png"
+        Image.new("RGB", (8, 8), "blue").save(shared)
+        self.ok("/api/post", {"game": "y2k", "post": "new", "date": "12 October 2026", "title": "Shared",
+                              "body": "![x](../../shared.png)"})
+        later = self.site.parent / "later.png"
+        Image.new("RGB", (8, 8), "red").save(later)
+        # used.json appears once the pages to be sent are built, so this swaps the picture after that.
+        hook = self.site / ".git" / "hooks" / "post-checkout"
+        hook.write_text(f"#!/bin/sh\n[ -f ../used.json ] && cp '{later.as_posix()}' '{shared.as_posix()}'\nexit 0\n",
+                        newline="\n")
+        hook.chmod(0o755)
+        reviewed = self.ok("/api/review", {})["id"]
+        self.assertEqual(shared.read_bytes(), later.read_bytes(), "the picture was not swapped")
+        status, data = self.ask("/api/publish", {"id": reviewed})
+        self.assertEqual(status, 409, data)
+
     # Intent: "devlog posts (add, edit, date)"
     def test_adding_and_editing_posts_leaves_the_others_alone(self):
         path = self.site / "content" / "y2k" / "DEVLOG.md"
