@@ -66,7 +66,7 @@ GAMES = [
          "art/key_art/2026-09-17_loading-screen-airship-battle.jpg"),
     Game("y2k", "Y2K_KILL_VOID.BAT", "art/key_art/2026-12-15_title-card-over-the-lot.png"),
     Game("dwarf-game", "Gandogar (working title)", "art/screenshots/2026-12-15_street-mech-and-grunts.png"),
-    Game("armoured-command", "Armoured Command", None, status="Prototype"),
+    Game("armoured-command", "Armoured Command", "devlog/img/2026-11-19_main-menu-mockup.png", status="Prototype"),
 ]
 
 

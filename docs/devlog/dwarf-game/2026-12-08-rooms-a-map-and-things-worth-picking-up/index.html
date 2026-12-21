@@ -7,7 +7,7 @@
 <meta name="description" content="Gandogar (working title) devlog, 8 December 2026.">
 <meta property="og:title" content="Rooms, a map and things worth picking up (Gandogar (working title) devlog) | Best Dressed Puffin">
 <meta property="og:description" content="Gandogar (working title) devlog, 8 December 2026.">
-<meta property="og:image" content="https://bestdressedpuffin.com/img/dwarf-game/2026-12-15_street-mech-and-grunts.jpg">
+<meta property="og:image" content="https://bestdressedpuffin.com/img/dwarf-game/2026-12-08_the-dig-mine.jpg">
 <link rel="alternate" type="application/atom+xml" title="Best Dressed Puffin devlog" href="/feed.xml">
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -17,18 +17,18 @@
   <nav><a href="/#games">Games</a><a href="/devlog/">Devlog</a><a href="/#about">About</a></nav>
 </header>
 <main>
-<article class="post"><p class="crumbs"><a href="/games/dwarf-game/">Gandogar (working title)</a> · devlog</p><time datetime="2026-12-08">8 December 2026</time><h1>Rooms, a map and things worth picking up</h1><p>In the next couple of hours the single test level turned into a small world. There's a street room and a mine room joined by doors, with a minimap (M makes it bigger). The mine is on foot only, so the mech stays parked outside. I also added a pile of things:</p>
+<article class="post"><p class="crumbs"><a href="/games/dwarf-game/">Gandogar (working title)</a> · devlog</p><time datetime="2026-12-08">8 December 2026</time><h1>Rooms, a map and things worth picking up</h1><p>A couple of hours later, the single street test arena grew into a connected multi-room world, and the biggest design question answered itself: <em>why would you ever voluntarily park a giant war-mech and walk away from it?</em></p>
+<p>Answer: tight underground shafts where a three-tile-tall forge-hauler physically cannot fit! I replaced the standalone test scene with a persistent <code>RoomHolder</code> world linking two rooms through doors: <strong>VELMOOR</strong> (a <code>3 x 1</code> surface street where Baraz-Raimu starts parked) and <strong>THE DIG</strong> (a <code>2 x 2</code> underground mine room marked <code>mech_allowed = false</code>). Step through the mine doorway in or out of the mech and Baraz-Raimu stays parked faithfully on the street outside while Gandogar drops into the dark on foot, and it's still waiting right where you left it when you climb back out. To track where you've been without pulling in the full MetSys editor overhead yet, I wrote a lightweight 64-line <code>minimap.gd</code> reading from a single room-graph dictionary: it draws a live corner map at all times, and pressing <code>M</code> pops open a centred <code>MAP (M)</code> overlay labelling <code>VELMOOR</code> and <code>THE DIG</code>.</p>
+<p>Once there were two rooms to travel between, a whole pile of interconnected toys went in during the same late-night push:</p>
 <ul>
-<li>Ore veins you chip with the axe.</li>
-<li>A jump-pack upgrade lying on the ground.</li>
-<li>Shard-anchor checkpoints.</li>
-<li>A revolver whose last bullet in the drum does double damage.</li>
-<li>Enemies that spit.</li>
-<li>A scalding steam cloud when the mech vents.</li>
-<li>A RAGE meter.</li>
+<li><strong>Six-shot revolver</strong> (<code>Shoot L</code>): fires crisp hitscan/projectile rounds with six brass chamber pips under the health hearts, a <code>0.95 s</code> reload, and a nasty gunslinger hook where the <strong>sixth and final bullet in the drum deals <code>2x</code> damage</strong>.</li>
+<li><strong>Weaponized Vent steam cloud</strong>: remember how venting heat in Baraz-Raimu rooted you in place and felt purely punishing? Now venting blasts a <code>70 px</code>-radius cloud of scalding boiler steam that cooks nearby grunts while cooling your gun, turning a defensive cooldown into a greedy close-range gamble!</li>
+<li><strong>Mining, gear gating, and Souls-style death</strong>: <code>THE DIG</code> holds <code>scrap_brass</code> and <code>bone_iron</code> ore veins you chip apart with axe swings (heavy hits yield double ore), red crystal <strong>Shard-anchor</strong> checkpoints, spitting underground enemies, and a <strong>jump-pack upgrade</strong> sitting on a high ledge that unlocks your double-jump (<code>jumppack_mk2</code>) once collected. Die down there, though, and your carried resources drop on the floor in a <code>blood_cairn</code> you have to fight back to recover! (Sorry, Gandogar.)</li>
+<li><strong>RAGE meter</strong> (<code>+5</code> per hit landed, <code>+15</code> when hurt) wired into the HUD ready for Fury/Spite finishers, plus two headless Godot verification scripts (<code>probe_combat.gd</code> and <code>probe_mech.gd</code>, joined by <code>probe_rooms.gd</code>) that simulate room transitions, mining, double-jump gating, overheating, part breaks, and death drops in two seconds from the command line without me touching the keyboard.</li>
 </ul>
-<p>And when you die, you drop your resources and have to go back for them, souls-style. (Sorry, Gandogar.)</p>
-<p>The last saves that night were small test scripts that check the combat and the mech without me having to play through.</p></article><nav class="post-nav"><a href="/devlog/dwarf-game/2026-12-08-getting-in-and-out/">← Getting in and out</a><a href="/devlog/dwarf-game/2026-12-15-where-it-stands/">Where it stands →</a></nav>
+<figure><img loading="lazy" alt="Inside THE DIG on foot: Shard-anchor checkpoint crystal by the door, chipped scrap-brass ore vein, jump-pack pickup on the ledge, bone-iron vein, and the corner minimap" src="/img/dwarf-game/2026-12-08_the-dig-mine.jpg" /><figcaption>Inside THE DIG on foot: Shard-anchor checkpoint crystal by the door, chipped scrap-brass ore vein, jump-pack pickup on the ledge, bone-iron vein, and the corner minimap</figcaption></figure>
+<figure><img loading="lazy" alt="Pressing M inside the mine toggles the centred room-graph map showing the 3x1 VELMOOR street connected to the 2x2 underground shaft of THE DIG" src="/img/dwarf-game/2026-12-08_expanded-map.jpg" /><figcaption>Pressing M inside the mine toggles the centred room-graph map showing the 3x1 VELMOOR street connected to the 2x2 underground shaft of THE DIG</figcaption></figure>
+<figure><img loading="lazy" alt="Venting Baraz-Raimu's boiler on the street now blasts a 70-pixel cloud of scalding steam that shreds grunts crowding the hull" src="/img/dwarf-game/2026-12-15_vent-steam-cloud.jpg" /><figcaption>Venting Baraz-Raimu's boiler on the street now blasts a 70-pixel cloud of scalding steam that shreds grunts crowding the hull</figcaption></figure></article><nav class="post-nav"><a href="/devlog/dwarf-game/2026-12-08-getting-in-and-out/">← Getting in and out</a><a href="/devlog/dwarf-game/2026-12-15-where-it-stands/">Where it stands →</a></nav>
 </main>
 <footer class="site-foot">
   <p><strong>Best Dressed Puffin Games</strong>, an indie studio by dup3.</p>
