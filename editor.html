@@ -270,7 +270,7 @@ document.querySelector("#publish").onclick = () => {
       const pre = el("pre");
       for (const line of r.diff.split("\n"))
         pre.append(el("span", { className: line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : "" }, line + "\n"));
-      main.append(el("h3", {}, "Your changes to the words"), pre);
+      main.append(el("h3", {}, "Changes to the words and other files"), pre);
     }
     section("Pages and pictures that will change online", r.pages);
     const nothing = !r.diff && !r.pages.length && !r.unsent.length && !r.incoming.length;

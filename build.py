@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import json
 import os
 import re
 import shutil
@@ -243,7 +244,12 @@ def load_posts(game: Game) -> None:
         body = re.sub(r"^# .*\n", "", body, count=1)
         game.posts.append(Post(game, date(2026, 12, 15), "15 December 2026",
                                f"How it started, how it's going", strip_notes(body.strip())))
-    seen = {p.slug for p in game.posts if p.slug}
+    pinned = [p.slug for p in game.posts if p.slug]
+    seen = set(pinned)
+    if len(seen) != len(pinned):
+        twice = next(s for s in seen if pinned.count(s) > 1)
+        raise BuildError(f"Two {game.title} posts claim the web address {twice}. "
+                         "Remove the address line from the one that should not have it.")
     for p in sorted((p for p in game.posts if not p.slug), key=lambda p: p.day):
         s = f"{p.day.isoformat()}-{slugify(p.title)}"
         while s in seen:
@@ -348,7 +354,7 @@ def check_pictures() -> None:
                 raise BuildError(f"Missing picture on page {f.relative_to(OUT).as_posix()}: {src}")
 
 
-def build(target: Path = SITE / "docs") -> None:
+def build(target: Path = SITE / "docs", used: Path | None = None) -> None:
     """Build into a staging folder, and only then replace target."""
     global OUT
     OUT = target.with_name(f"{target.name}.{os.getpid()}.building")
@@ -470,14 +476,18 @@ document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', e =>
             old.rename(target)
         raise
     shutil.rmtree(old, ignore_errors=True)
+    if used:
+        used.write_text(json.dumps([str(src) for src in _web_cache]), encoding="utf-8")
     print(f"Built {len(all_posts)} posts for {len(GAMES)} games, {n_img} pictures, into {target}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build the Best Dressed Puffin website.")
     parser.add_argument("--out", type=Path, default=SITE / "docs", help="folder to build into (default: docs)")
+    parser.add_argument("--used", type=Path, help="write the list of pictures read to this file")
+    args = parser.parse_args()
     try:
-        build(parser.parse_args().out.resolve())
+        build(args.out.resolve(), args.used)
     except BuildError as e:
         sys.exit(str(e))
     finally:

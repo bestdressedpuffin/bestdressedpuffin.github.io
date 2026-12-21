@@ -2,8 +2,9 @@
 
     python -m unittest test_editor
 
-The words are the site's real content files; the pictures are small ones made at
-every path those files point at, so no real press kit is needed.
+The words are the site's real content files, cut to a few posts per game so each
+build is quick; the pictures are small ones made at every path those files point
+at, so no real press kit is needed.
 """
 import hashlib
 import json
@@ -27,6 +28,14 @@ HERE = Path(__file__).resolve().parent
 
 def run(folder, *args):
     return subprocess.run(args, cwd=folder, check=True, capture_output=True, encoding="utf-8").stdout
+
+
+def trim(content: Path) -> None:
+    for devlog in content.glob("*/DEVLOG.md"):
+        first, *posts = re.split(r"^(?=## )", devlog.read_text(encoding="utf-8"), flags=re.M)
+        kept = posts[:2] + [p for p in posts[2:]
+                            if devlog.parent.name == "y2k" and p.startswith(("## 7 October", "## 23 October"))]
+        devlog.write_text(first + "".join(kept), encoding="utf-8")
 
 
 def make_kit(kit: Path, content: Path) -> None:
@@ -53,6 +62,7 @@ class Editor(unittest.TestCase):
         shutil.copytree(HERE / "content", seed / "content")
         for name in ("build.py", "editor.py", "editor.html", "style.css", ".gitignore"):
             shutil.copy(HERE / name, seed / name)
+        trim(seed / "content")
         make_kit(seed.parent, seed / "content")
         run(seed, sys.executable, "build.py")
         run(seed, "git", "init", "-q", "-b", "main")
@@ -207,6 +217,79 @@ class Editor(unittest.TestCase):
         page = self.online("docs/devlog/y2k/2026-10-23-a-mandatory-orientation-video/index.html")
         self.assertIn("<h1>Renamed</h1>", page)
         self.assertIn("24 October 2026", page)
+
+    def test_publish_does_not_overwrite_a_hand_edit_already_pulled(self):
+        self.change_online("docs/games/y2k/index.html", "</main>", "<!-- by hand --></main>")
+        run(self.site, "git", "pull", "-q", "origin", "main")
+        self.set_kicker("Local kicker")
+        head, remote_head = run(self.site, "git", "rev-parse", "HEAD"), run(self.remote, "git", "rev-parse", "main")
+        status, data = self.publish()
+        self.assertEqual(status, 409, data)
+        self.assertIn("games/y2k/index.html", data["error"])
+        self.assert_kept_unpublished(head, remote_head, "Local kicker")
+
+    def test_review_leaves_a_local_build_as_it_was(self):
+        self.set_kicker("Local kicker")
+        run(self.site, sys.executable, "build.py")
+        built = (self.site / "docs" / "index.html").read_bytes()
+        self.ok("/api/review", {})
+        self.assertEqual((self.site / "docs" / "index.html").read_bytes(), built)
+
+    def test_a_save_made_while_publishing_is_kept(self):
+        home = self.site / "content" / "home.md"
+        hook = self.remote / "hooks" / "pre-receive"
+        hook.write_text(f"#!/bin/sh\necho 'Saved meanwhile.' >> '{home.as_posix()}'\n", newline="\n")
+        hook.chmod(0o755)
+        self.set_kicker("Sent kicker")
+        status, data = self.publish()
+        self.assertEqual(status, 200, data)
+        self.assertIn("content/home.md", data["message"])
+        self.assertIn("Saved meanwhile.", home.read_text(encoding="utf-8"))
+        self.assertIn("Sent kicker", self.online("content/home.md"))
+        self.assertNotIn("Saved meanwhile.", self.online("content/home.md"))
+
+    def test_review_shows_an_unsent_change_to_another_file(self):
+        style = self.site / "style.css"
+        style.write_text(style.read_text(encoding="utf-8") + "/* unsent rule */\n", encoding="utf-8")
+        run(self.site, "git", "commit", "-qam", "tweak")
+        self.assertIn("unsent rule", self.ok("/api/review", {})["diff"])
+
+    def test_a_picture_outside_the_game_folders_changed_after_review_needs_a_new_review(self):
+        shared = self.site.parent / "shared.png"
+        Image.new("RGB", (8, 8), "blue").save(shared)
+        self.ok("/api/post", {"game": "y2k", "post": "new", "date": "12 October 2026", "title": "Shared",
+                              "body": "![x](../../shared.png)"})
+        reviewed = self.ok("/api/review", {})["id"]
+        Image.new("RGB", (8, 8), "red").save(shared)
+        status, data = self.ask("/api/publish", {"id": reviewed})
+        self.assertEqual(status, 409, data)
+
+    # Intent: "pictures from the press kit; Pictures stay in the press kit"
+    def test_a_picture_folder_leading_outside_the_kit_takes_no_upload(self):
+        folder = self.site.parent / "y2k" / "devlog" / "img"
+        outside = self.site.parent.parent / "elsewhere"
+        shutil.move(folder, outside)
+        if os.name == "nt":
+            run(self.site, "cmd", "/c", "mklink", "/J", str(folder), str(outside))
+        else:
+            folder.symlink_to(outside, target_is_directory=True)
+        req = urllib.request.Request(self.base + "/api/upload?game=y2k&name=new.png",
+                                     (outside / os.listdir(outside)[0]).read_bytes(), {"X-Token": self.token})
+        with self.assertRaises(urllib.error.HTTPError) as refused:
+            urllib.request.urlopen(req, timeout=120)
+        refused.exception.close()
+        self.assertEqual(refused.exception.code, 409)
+        self.assertFalse((outside / "new.png").exists())
+
+    # Intent: "Page addresses ... must not change"
+    def test_two_posts_claiming_one_address_stop_the_build(self):
+        devlog = self.site / "content" / "y2k" / "DEVLOG.md"
+        for day in ("1", "2"):
+            devlog.write_bytes(devlog.read_bytes()
+                               + f"\n## {day} November 2026: Twin\n<!-- address: same -->\n\nWords.\n".encode())
+        done = subprocess.run([sys.executable, "build.py"], cwd=self.site, capture_output=True, text=True)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("claim the web address same", done.stderr)
 
     # Intent: "devlog posts (add, edit, date)"
     def test_adding_and_editing_posts_leaves_the_others_alone(self):

@@ -287,6 +287,8 @@ def add_picture(slug: str, name: str, data: bytes) -> str:
     taken = {build.web_name(Path(p["ref"])).lower() for p in kit_pictures(slug)}
     if build.web_name(Path(stem + suffix)).lower() in taken:
         raise Refuse(f"The press kit already has a picture called {stem}. Rename yours and add it again.")
+    if not folder.resolve().is_relative_to(KIT.resolve()):
+        raise Refuse("This game's picture folder leads outside the press kit, so nothing was added.")
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / (stem + suffix), "xb") as f:
         f.write(data)
@@ -301,9 +303,9 @@ def picture_path(slug: str, ref: str) -> Path:
 
 # ---------------------------------------------------------------- build and publish
 
-def build_site(target: Path, root: Path = SITE) -> None:
+def build_site(*options: str, root: Path = SITE) -> None:
     # A separate process: build.py keeps state between calls, and may itself have just been pulled.
-    done = subprocess.run([sys.executable, str(root / "build.py"), "--out", str(target)],
+    done = subprocess.run([sys.executable, str(root / "build.py"), *options],
                           capture_output=True, text=True, errors="replace", encoding="utf-8",
                           env=os.environ | {"PYTHONIOENCODING": "utf-8", "BDP_KIT": str(KIT)})
     if done.returncode:
@@ -353,30 +355,30 @@ def edits() -> dict[str, bytes | None]:
     return {n: (SITE / n).read_bytes() if (SITE / n).is_file() else None for n in names}
 
 
-def kit_state() -> list[tuple[str, int, int]]:
-    return sorted((str(f), f.stat().st_size, f.stat().st_mtime_ns)
-                  for slug in GAMES for folder in ("devlog/img", "art")
-                  for f in (KIT / slug / folder).rglob("*") if f.is_file())
+def digests(paths) -> dict[str, str | None]:
+    return {p: hashlib.sha256(Path(p).read_bytes()).hexdigest() if Path(p).is_file() else None for p in paths}
 
 
 def check_ready() -> None:
+    """Look only: review and a refused publish leave this folder as it was."""
     if git("rev-parse", "--abbrev-ref", "HEAD").strip() != BRANCH:
         raise Refuse(f"The site folder isn't on the {BRANCH} branch, so nothing can be published from it.")
     git_dir = Path(git("rev-parse", "--absolute-git-dir").strip())
     if any((git_dir / n).exists() for n in ("rebase-merge", "rebase-apply", "MERGE_HEAD")):
         raise Refuse("The site folder has a half-finished merge. It needs sorting out in git first.")
+    staged = git("diff", "--cached", "--name-only").strip()
+    if staged:
+        raise Refuse("Some changes are staged in git. Commit or unstage them first:\n" + staged)
     others = git("status", "--porcelain", "--untracked-files=no", "--", ".",
                  ":(exclude)docs", ":(exclude,glob)content/**/*.md").strip()
     if others:
         raise Refuse("Files the editor doesn't publish have changes. Commit or undo them first:\n" + others)
     if git("status", "--porcelain", "--", "docs").strip():
-        # A leftover local build is safe to redo; anything else in docs/ would be lost.
-        build_site(PREVIEW)
+        # A leftover local build is safe to replace; anything else in docs/ would be lost.
+        build_site("--out", str(PREVIEW))
         if differences(PREVIEW, SITE / "docs"):
             raise Refuse("docs/ has changes that didn't come from building the site, and publishing "
                          "would overwrite them. Move them into content/ or undo them first.")
-        git("checkout", "-q", "HEAD", "--", "docs")
-        git("clean", "-qfd", "--", "docs")
 
 
 def onto_online(work: Path) -> None:
@@ -390,20 +392,30 @@ def onto_online(work: Path) -> None:
                      f"Your edits are still here and the online change is untouched:\n{clashed}")
 
 
-def prepare(work: Path, changes: dict[str, bytes | None]) -> str:
-    """Make, in the separate checkout work, the exact commit publishing would send."""
-    head = rev("HEAD")
-    touched = {n.removeprefix("docs/") for n in
-               git("diff", "--name-only", "--no-renames", "HEAD", ONLINE, "--", "docs").splitlines()}
-    if touched:
-        # A page that one side changed and building does not reproduce was edited by hand.
-        onto_online(work)
-        build_site(work.parent / "check", work)
-        by_hand = [n for n in differences(work.parent / "check", work / "docs") if n in touched]
-        if by_hand:
-            raise Refuse("These pages were changed by hand and publishing would erase that, so nothing "
-                         "was published. The change needs to go into content/ first:\n" + "\n".join(by_hand))
-        git("reset", "-q", "--hard", head, cwd=work)
+def changed_by_hand(work: Path, snapshot: str, pages: list[str]) -> set[str]:
+    """Of these pages, those snapshot holds in a form their own source would not have built."""
+    made_by: dict[str, list[str]] = {}
+    for page in pages:
+        commit = git("log", "-1", "--format=%H", snapshot, "--", page).strip()
+        made_by.setdefault(commit, []).append(page)
+    by_hand = set()
+    for commit, group in made_by.items():
+        git("checkout", "-q", "-f", "--detach", commit, cwd=work)
+        try:
+            build_site(root=work)  # no options: older versions of build.py take none
+        except Refuse as e:
+            raise Refuse("Couldn't check that these pages weren't changed by hand, because the version that "
+                         "made them no longer builds (a picture may have left the press kit):\n"
+                         + "\n".join(group) + f"\n{e}")
+        by_hand |= {p for p in group if not (work / p).is_file()
+                    or git("show", f"{commit}:{p}") != (work / p).read_text(encoding="utf-8")}
+    return by_hand
+
+
+def prepare(work: Path, changes: dict[str, bytes | None]) -> tuple[str, list[str]]:
+    """Make, in the separate checkout work, the exact commit publishing would send.
+    Returns it with the pictures it was built from."""
+    head, online = rev("HEAD"), rev(ONLINE)
     for name, data in changes.items():
         if data is None:
             (work / name).unlink(missing_ok=True)
@@ -415,13 +427,25 @@ def prepare(work: Path, changes: dict[str, bytes | None]) -> str:
         what = ", ".join(n.removeprefix("content/").removesuffix(".md") for n in changes)
         git("commit", "-q", "-m", f"chore(content): update {what}"[:100], cwd=work)
     onto_online(work)
-    build_site(work / "docs", work)
+    used = work.parent / "used.json"
+    build_site("--used", str(used), root=work)
     pages = git("status", "--porcelain", "--", "docs", cwd=work).split()
     # an unchanged site differs only in the feed's build time
-    if pages and (pages != ["M", "docs/feed.xml"] or rev("HEAD", work) != rev(ONLINE)):
+    if pages and (pages != ["M", "docs/feed.xml"] or rev("HEAD", work) != online):
         git("add", "-A", "--", "docs", cwd=work)
         git("commit", "-q", "-m", "chore(site): rebuild pages", cwd=work)
-    return rev("HEAD", work)
+    else:
+        git("checkout", "-q", "--", "docs", cwd=work)
+    made = rev("HEAD", work)
+    by_hand = set()
+    for snapshot in {head, online}:
+        replaced = git("diff", "--name-only", "--no-renames", "--diff-filter=MD", snapshot, made, "--",
+                       "docs", ":(exclude)docs/img", ":(exclude)docs/feed.xml").splitlines()
+        by_hand |= changed_by_hand(work, snapshot, replaced)
+    if by_hand:
+        raise Refuse("These pages were changed by hand and publishing would erase that, so nothing "
+                     "was published. The change needs to go into content/ first:\n" + "\n".join(sorted(by_hand)))
+    return made, json.loads(used.read_text(encoding="utf-8"))
 
 
 reviewed: dict = {}  # what the last review showed, and everything it was made from
@@ -431,20 +455,21 @@ def review() -> dict:
     check_ready()
     git("fetch", "-q", "origin", BRANCH)
     reviewed.clear()
-    seen = {"head": rev("HEAD"), "base": rev(ONLINE), "changes": edits(), "kit": kit_state()}
+    seen = {"head": rev("HEAD"), "base": rev(ONLINE), "changes": edits()}
     with tempfile.TemporaryDirectory(prefix="bdp-publish-", ignore_cleanup_errors=True) as temp:
         work = Path(temp) / "site"
         git("worktree", "add", "-q", "--detach", str(work), "HEAD")
         try:
-            seen["id"] = prepare(work, seen["changes"])
+            seen["id"], pictures = prepare(work, seen["changes"])
         finally:
             git("worktree", "remove", "--force", str(work), check=False)
+    seen["inputs"] = digests(pictures)
     reviewed.update(seen)
     kinds = {"A": "added", "D": "removed"}
     pages = [line.split("\t") for line in git("diff", "--name-status", "--no-renames", seen["base"],
                                               seen["id"], "--", "docs").splitlines()]
     return {"id": seen["id"],
-            "diff": git("diff", seen["base"], seen["id"], "--", CONTENT_FILES),
+            "diff": git("diff", seen["base"], seen["id"], "--", ".", ":(exclude)docs"),
             "pages": [f"{kinds.get(k, 'changed')} {n.removeprefix('docs/')}" for k, n in pages],
             "incoming": git("log", "--format=%an: %s", f"HEAD..{ONLINE}").splitlines(),
             "unsent": git("log", "--format=%an: %s", f"{ONLINE}..HEAD").splitlines()}
@@ -454,7 +479,8 @@ def publish(wanted: str) -> str:
     """Send the reviewed commit. This folder is only touched once the push has worked."""
     check_ready()
     git("fetch", "-q", "origin", BRANCH)
-    now = {"id": wanted, "head": rev("HEAD"), "base": rev(ONLINE), "changes": edits(), "kit": kit_state()}
+    now = {"id": wanted, "head": rev("HEAD"), "base": rev(ONLINE), "changes": edits(),
+           "inputs": digests(reviewed.get("inputs", ()))}
     if now != reviewed:
         raise Refuse("Something changed since you reviewed (words, pictures or the online copy). "
                      "Review again, then publish.")
@@ -462,20 +488,38 @@ def publish(wanted: str) -> str:
     if sending:
         git("push", "-q", "origin", f"{wanted}:refs/heads/{BRANCH}")
     reviewed.clear()
+    done = ("Published. The live site updates in a minute or two." if sending
+            else "Nothing new to publish.")
     try:
-        # The edits are in the commit just sent, so they can give way to it.
-        tracked = [n for n in now["changes"] if git("ls-files", "--", n)]
-        if tracked:
-            git("checkout", "-q", "HEAD", "--", *tracked)
-        for name in set(now["changes"]) - set(tracked):
-            (SITE / name).unlink()
-        git("reset", "-q", "--keep", wanted)
+        newer = bring_up_to_date(now["head"], wanted, now["changes"])
     except (Refuse, OSError) as e:
-        raise Refuse("Your changes are online, but this folder couldn't be brought up to date. "
-                     f"It needs sorting out in git.\n{e}")
-    if not sending:
-        return "Nothing new to publish. Your copy is up to date."
-    return "Published. The live site updates in a minute or two."
+        return f"{done}\nThis folder couldn't be brought up to date, so it needs sorting out in git.\n{e}"
+    if newer:
+        return (f"{done}\nThese changed here while publishing and were left as they are. "
+                "Check them in the next review:\n" + "\n".join(newer))
+    return done
+
+
+def bring_up_to_date(head: str, sent: str, changes: dict[str, bytes | None]) -> list[str]:
+    """Move this folder to the commit just sent, keeping anything saved since the review."""
+    if rev("HEAD") != head:
+        return ["a new commit"]
+    current = edits()
+    newer = {n for n in current.keys() | changes.keys() if current.get(n) != changes.get(n)}
+    newer |= set(git("diff", "--name-only", "HEAD", "--", ".", ":(exclude)docs",
+                     ":(exclude,glob)content/**/*.md").splitlines())
+    git("reset", "-q", "--mixed", sent)
+    for name in git("diff", "--name-only", "--no-renames", head, sent, "--", ".", ":(exclude)docs").splitlines():
+        if name in newer:
+            continue
+        if git("ls-tree", sent, "--", name):
+            git("checkout", "-q", sent, "--", name)
+        else:
+            (SITE / name).unlink(missing_ok=True)
+    # docs/ is built output, and was checked to hold nothing else before the push
+    git("checkout", "-q", sent, "--", "docs")
+    git("clean", "-qfd", "--", "docs")
+    return sorted(newer)
 
 
 # ---------------------------------------------------------------- web server
@@ -584,7 +628,7 @@ class Editor(Local):
             self.answer({"post": save_post(d["game"], d["post"], d.get("version", ""),
                                            d["date"], d["title"], d["body"])})
         elif path == "/api/preview":
-            build_site(PREVIEW)
+            build_site("--out", str(PREVIEW))
             self.answer({"url": preview_url})
         elif path == "/api/review":
             self.answer(review())
