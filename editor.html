@@ -37,6 +37,10 @@
   pre { background: #fff; border: 1px solid var(--line); border-radius: 5px; padding: .7rem; overflow: auto;
     white-space: pre-wrap; max-height: 28rem; }
   .add { color: #1d6b32; } .del { color: #a02c10; }
+  fieldset { border: 1px solid var(--line); border-radius: 5px; margin: .8rem 0; }
+  .versions { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .versions label { margin: .3rem 0; }
+  .versions img { display: block; max-width: 100%; max-height: 18rem; margin-top: .4rem; }
 </style>
 </head>
 <body>
@@ -273,14 +277,33 @@ document.querySelector("#publish").onclick = () => {
       main.append(el("h3", {}, "Changes to the words and other files"), pre);
     }
     section("Pages and pictures that will change online", r.pages);
+    const picked = {};
+    const ready = () => Object.keys(picked).length === r.choices.length;
+    if (r.choices.length)
+      main.append(el("h3", {}, "Choose which picture to keep"), el("p", { className: "hint" },
+        "The website's picture differs from what the press kit makes now. If you keep the website's, you'll be asked again the next time you publish."));
+    for (const c of r.choices) {
+      const version = (value, words, src) => {
+        const radio = el("input", { type: "radio", name: c.name, value });
+        radio.onchange = () => {
+          picked[c.name] = value;
+          go.disabled = !ready();
+          if (ready()) say("Read this over, then press Publish now.");
+        };
+        return el("label", {}, radio, " " + words, el("img", { src, alt: words + ": " + c.name }));
+      };
+      main.append(el("fieldset", {}, el("legend", {}, c.name.replace("docs/", "")), el("div", { className: "versions" },
+        version("website", "Keep the website's", c.website), version("kit", "Use the press kit's", c.kit))));
+    }
     const nothing = !r.diff && !r.pages.length && !r.unsent.length && !r.incoming.length;
-    const go = el("button", { className: "main", disabled: nothing, onclick: () => run("Publishing...", async () => {
-      const done = await api("/api/publish", {}, { id: r.id });
+    const go = el("button", { className: "main", disabled: nothing || !ready(), onclick: () => run("Publishing...", async () => {
+      const done = await api("/api/publish", {}, { id: r.id, pictures: picked });
       await show("front");
       say(done.message);
     }) }, "Publish now");
     main.append(el("div", { className: "row" }, go, el("button", { onclick: () => run("", () => show(view)) }, "Back")));
-    say(nothing ? "Nothing to publish." : "Read this over, then press Publish now.");
+    say(nothing ? "Nothing to publish." : ready() ? "Read this over, then press Publish now."
+      : "Choose which picture to keep, then press Publish now.");
   });
 };
 

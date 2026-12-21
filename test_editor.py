@@ -128,6 +128,28 @@ class Editor(unittest.TestCase):
         status, data = self.ask("/api/review", {})
         return self.ask("/api/publish", {"id": data["id"]}) if status == 200 else (status, data)
 
+    def online_bytes(self, file):
+        return subprocess.run(["git", "show", f"main:{file}"], cwd=self.remote, check=True,
+                              capture_output=True).stdout
+
+    def published_picture(self):
+        """A published picture: its path here and the press kit file it was made from."""
+        published = sorted((self.site / "docs" / "img" / "y2k").glob("*.jpg"))[0]
+        return published, next((self.site.parent / "y2k").rglob(published.stem + ".*"))
+
+    def replace_online(self, published):
+        picture = self.other / published.relative_to(self.site)
+        Image.new("RGB", (8, 8), "purple").save(picture)
+        run(self.other, "git", "commit", "-qam", "online picture")
+        run(self.other, "git", "push", "-q")
+        return picture.read_bytes()
+
+    def choose(self, name, choice):
+        review = self.ok("/api/review", {})
+        self.assertEqual([c["name"] for c in review["choices"]], [name])
+        self.assertNotEqual(review["choices"][0]["website"], review["choices"][0]["kit"])
+        return self.ask("/api/publish", {"id": review["id"], "pictures": {name: choice}})
+
     def assert_kept_unpublished(self, head, remote_head, kicker):
         self.assertEqual(run(self.site, "git", "rev-parse", "HEAD"), head)
         self.assertEqual(run(self.remote, "git", "rev-parse", "main"), remote_head)
@@ -314,26 +336,59 @@ class Editor(unittest.TestCase):
         self.assertIn(page, data["error"])
         self.assert_kept_unpublished(head, remote_head, "Local kicker")
 
-    def test_publish_does_not_overwrite_a_picture_replaced_by_hand(self):
-        picture = sorted((self.other / "docs" / "img" / "y2k").glob("*.jpg"))[0]
-        Image.new("RGB", (8, 8), "purple").save(picture)
-        run(self.other, "git", "commit", "-qam", "online picture")
-        run(self.other, "git", "push", "-q")
-        self.assert_refused_for(f"docs/img/y2k/{picture.name}")
-
     def test_publish_does_not_overwrite_a_feed_entry_edited_by_hand(self):
         self.change_online("docs/feed.xml", "</entry>", "<summary>By hand</summary></entry>")
         self.assert_refused_for("docs/feed.xml")
 
-    # Intent: "pictures from the press kit"
-    def test_a_replaced_press_kit_picture_publishes(self):
-        published = sorted((self.site / "docs" / "img" / "y2k").glob("*.jpg"))[0]
-        source = next(f for f in (self.site.parent / "y2k").rglob(published.stem + ".*"))
+    # Intent: "Show both pictures and let me choose"
+    def test_a_picture_replaced_online_is_kept_when_chosen(self):
+        published, _ = self.published_picture()
+        name = published.relative_to(self.site).as_posix()
+        theirs = self.replace_online(published)
+        remote_head = run(self.remote, "git", "rev-parse", "main")
+        status, data = self.publish()
+        self.assertEqual(status, 409, data)
+        self.assertEqual(run(self.remote, "git", "rev-parse", "main"), remote_head)
+        status, data = self.choose(name, "website")
+        self.assertEqual(status, 200, data)
+        self.assertEqual(self.online_bytes(name), theirs)
+        self.assertEqual(published.read_bytes(), theirs)
+
+    def test_a_picture_changed_both_online_and_in_the_kit_is_asked_about(self):
+        published, source = self.published_picture()
+        name = published.relative_to(self.site).as_posix()
+        theirs = self.replace_online(published)
+        Image.new("RGB", (8, 8), "green").save(source)
+        status, data = self.choose(name, "kit")
+        self.assertEqual(status, 200, data)
+        self.assertNotEqual(self.online_bytes(name), theirs)
+
+    def test_an_older_press_kit_picture_can_be_put_back(self):
+        published, source = self.published_picture()
+        name = published.relative_to(self.site).as_posix()
+        first, kit_first = published.read_bytes(), source.read_bytes()
         Image.new("RGB", (8, 8), "purple").save(source)
-        before = published.read_bytes()
+        self.assertEqual(self.choose(name, "kit")[0], 200)
+        self.assertNotEqual(self.online_bytes(name), first)
+        source.write_bytes(kit_first)
+        status, data = self.choose(name, "kit")
+        self.assertEqual(status, 200, data)
+        self.assertEqual(self.online_bytes(name), first)
+
+    # Intent: "devlog posts (add, edit, date)" and "pictures from the press kit"
+    def test_a_picture_taken_out_of_a_post_is_taken_off_the_website(self):
+        shared = self.site.parent / "shared.png"
+        Image.new("RGB", (8, 8), "blue").save(shared)
+        post = {"game": "y2k", "date": "12 October 2026", "title": "Shared"}
+        saved = self.ok("/api/post", post | {"post": "new", "body": "![x](../../shared.png)"})["post"]
+        self.assertEqual(self.publish()[0], 200)
+        picture = self.site / "docs" / "img" / "y2k" / "shared.jpg"
+        self.assertTrue(picture.exists())
+        version = self.ok(f"/api/post?game=y2k&post={saved}")["version"]
+        self.ok("/api/post", post | {"post": saved, "version": version, "body": "No picture now."})
         status, data = self.publish()
         self.assertEqual(status, 200, data)
-        self.assertNotEqual(published.read_bytes(), before)
+        self.assertFalse(picture.exists())
 
     def test_a_picture_changed_while_the_review_is_made_needs_a_new_review(self):
         shared = self.site.parent / "shared.png"

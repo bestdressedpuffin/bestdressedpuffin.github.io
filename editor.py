@@ -8,6 +8,7 @@ built site and publishes with git.
 from __future__ import annotations
 
 import argparse
+import base64
 import dataclasses
 import hashlib
 import io
@@ -414,20 +415,36 @@ def changed_by_hand(work: Path, snapshot: str, pages: list[str]) -> set[str]:
 def hand_made(work: Path, commit: str, page: str) -> bool:
     """Whether commit holds page in another form than the one just built from its source in work."""
     if page.startswith("docs/img/"):
-        # The press kit isn't in Git, so a different picture may only mean the kit's has changed since.
-        # It was replaced by hand when the kit still makes a version that commit history moved away from.
-        built = git("hash-object", page, cwd=work).strip()
-        return (built != rev(f"{commit}:{page}")
-                and built in git("log", "--format=", "--raw", "--no-abbrev", commit, "--", page).split())
+        return False  # the press kit isn't in Git, so only a person can tell; replaced_by() asks
     was, built = git("show", f"{commit}:{page}"), (work / page).read_text(encoding="utf-8")
     if page == "docs/feed.xml":  # its build time changes on every run
         was, built = (re.sub(r"<updated>[^<]*</updated>", "", t, count=1) for t in (was, built))
     return was != built
 
 
-def prepare(work: Path, changes: dict[str, bytes | None]) -> tuple[str, dict[str, str]]:
+def replaced_by(made: str, head: str, online: str) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """What made would overwrite: published pictures, each with the commit holding the version
+    now in place, and other built files, listed by the snapshot that holds them."""
+    unsent = git("diff", "--name-only", git("merge-base", head, online).strip(), head, "--", "docs/img").splitlines()
+    pictures: dict[str, str] = {}
+    pages: dict[str, list[str]] = {}
+    for snapshot in (online, head):
+        for line in git("diff", "--name-status", "--no-renames", "--diff-filter=MD", snapshot, made, "--",
+                        "docs").splitlines():
+            kind, name = line.split("\t")
+            if kind == "M" and name.startswith("docs/img/"):
+                # an older copy of a picture here that was never edited here is not something to keep
+                if snapshot == online or name in unsent:
+                    pictures.setdefault(name, snapshot)
+            else:
+                pages.setdefault(snapshot, []).append(name)
+    return pictures, pages
+
+
+def prepare(work: Path, changes: dict[str, bytes | None]) -> tuple[str, dict[str, str], dict[str, str]]:
     """Make, in the separate checkout work, the exact commit publishing would send.
-    Returns it with the pictures it was built from and their digests."""
+    Returns it with the pictures it was built from and their digests, and the published
+    pictures it would replace."""
     head, online = rev("HEAD"), rev(ONLINE)
     for name, data in changes.items():
         if data is None:
@@ -450,15 +467,36 @@ def prepare(work: Path, changes: dict[str, bytes | None]) -> tuple[str, dict[str
     else:
         git("checkout", "-q", "--", "docs", cwd=work)
     made = rev("HEAD", work)
+    pictures, pages = replaced_by(made, head, online)
     by_hand = set()
-    for snapshot in {head, online}:
-        replaced = git("diff", "--name-only", "--no-renames", "--diff-filter=MD", snapshot, made, "--",
-                       "docs").splitlines()
-        by_hand |= changed_by_hand(work, snapshot, replaced)
+    for snapshot, names in pages.items():
+        by_hand |= changed_by_hand(work, snapshot, names)
     if by_hand:
         raise Refuse("These pages were changed by hand and publishing would erase that, so nothing "
                      "was published. The change needs to go into content/ or the press kit first:\n" + "\n".join(sorted(by_hand)))
-    return made, json.loads(used.read_text(encoding="utf-8"))
+    return made, json.loads(used.read_text(encoding="utf-8")), pictures
+
+
+def data_url(commit: str, name: str) -> str:
+    done = subprocess.run(["git", "cat-file", "blob", f"{commit}:{name}"], cwd=SITE, capture_output=True)
+    if done.returncode:
+        raise Refuse(f"Couldn't read {name} from Git.")
+    kind = "gif" if name.endswith(".gif") else "jpeg"
+    return f"data:image/{kind};base64," + base64.b64encode(done.stdout).decode("ascii")
+
+
+def with_pictures(commit: str, keep: dict[str, str]) -> str:
+    """commit, followed by one that puts back the published version of these pictures."""
+    with tempfile.TemporaryDirectory(prefix="bdp-publish-", ignore_cleanup_errors=True) as temp:
+        work = Path(temp) / "site"
+        git("worktree", "add", "-q", "--detach", str(work), commit)
+        try:
+            for name, holder in keep.items():
+                git("checkout", "-q", holder, "--", name, cwd=work)
+            git("commit", "-q", "-m", "chore(site): keep published pictures", cwd=work)
+            return rev("HEAD", work)
+        finally:
+            git("worktree", "remove", "--force", str(work), check=False)
 
 
 reviewed: dict = {}  # what the last review showed, and everything it was made from
@@ -473,14 +511,17 @@ def review() -> dict:
         work = Path(temp) / "site"
         git("worktree", "add", "-q", "--detach", str(work), "HEAD")
         try:
-            seen["id"], seen["inputs"] = prepare(work, seen["changes"])
+            seen["id"], seen["inputs"], pictures = prepare(work, seen["changes"])
         finally:
             git("worktree", "remove", "--force", str(work), check=False)
-    reviewed.update(seen)
+    choices = [{"name": name, "website": data_url(holder, name), "kit": data_url(seen["id"], name)}
+               for name, holder in sorted(pictures.items())]
+    reviewed.update(seen, pictures=pictures)
     kinds = {"A": "added", "D": "removed"}
     pages = [line.split("\t") for line in git("diff", "--name-status", "--no-renames", seen["base"],
                                               seen["id"], "--", "docs").splitlines()]
     return {"id": seen["id"],
+            "choices": choices,
             "diff": git("diff", seen["base"], seen["id"], "--", ".", ":(exclude)docs"),
             "pages": [f"{kinds.get(k, 'changed')} {n.removeprefix('docs/')}" for k, n in pages],
             "incoming": git("log", "--format=%an: %s", f"HEAD..{ONLINE}").splitlines(),
@@ -495,16 +536,22 @@ def folder_state() -> tuple:
             changed, digests(str(SITE / entry[3:]) for entry in changed.split("\0") if entry))
 
 
-def publish(wanted: str) -> str:
+def publish(wanted: str, choices: dict[str, str]) -> str:
     """Send the reviewed commit. This folder is only touched once the push has worked."""
     before = folder_state()
     check_ready()
     git("fetch", "-q", "origin", BRANCH)
     now = {"id": wanted, "head": rev("HEAD"), "base": rev(ONLINE), "changes": edits(),
            "inputs": digests(reviewed.get("inputs", ()))}
-    if now != reviewed:
+    if now != {k: v for k, v in reviewed.items() if k != "pictures"}:
         raise Refuse("Something changed since you reviewed (words, pictures or the online copy). "
                      "Review again, then publish.")
+    pictures = reviewed["pictures"]
+    if set(choices) != set(pictures) or not set(choices.values()) <= {"website", "kit"}:
+        raise Refuse("Choose which version of each picture to keep, then publish.")
+    keep = {name: pictures[name] for name, choice in choices.items() if choice == "website"}
+    if keep:
+        wanted = with_pictures(wanted, keep)
     sending = wanted != now["base"]
     if sending:
         git("push", "-q", "origin", f"{wanted}:refs/heads/{BRANCH}")
@@ -654,7 +701,7 @@ class Editor(Local):
         elif path == "/api/review":
             self.answer(review())
         elif path == "/api/publish":
-            self.answer({"message": publish(d["id"])})
+            self.answer({"message": publish(d["id"], d.get("pictures", {}))})
         else:
             self.answer({"error": "Not found"}, 404)
 
