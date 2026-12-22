@@ -2,8 +2,8 @@
 
     python editor.py        # or double-click "Edit site.cmd"
 
-It edits the files in ./content/, adds pictures to the press kit, previews the
-built site and publishes with git.
+It edits the files in ./content/ on the page as the site shows them (vendor/milkdown.js),
+adds pictures to the press kit, previews the built site and publishes with git.
 """
 from __future__ import annotations
 

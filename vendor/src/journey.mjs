@@ -125,6 +125,7 @@ const looks = await page.evaluate(() => ({
   brokenPictures: [...document.querySelectorAll(".pm figure img")].filter(i => !i.complete || !i.naturalWidth).length }));
 check("post shows its date, title, bold text and pictures with captions, without marks",
   looks.date && looks.title && looks.strong > 0 && looks.figures > 0 && !looks.raw && looks.calendar && !looks.brokenPictures, JSON.stringify(looks));
+check("opening a post is not an unsaved change", await page.evaluate("dirty") === false);
 await shot("post");
 
 // ---- the toolbar, on a new post written from nothing
