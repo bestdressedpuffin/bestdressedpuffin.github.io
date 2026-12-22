@@ -1,2 +1,3 @@
 __pycache__/
 *.building/
+node_modules/
