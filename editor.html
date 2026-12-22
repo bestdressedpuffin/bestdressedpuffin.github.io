@@ -33,6 +33,7 @@
   #message:empty { display: none; }
   .pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .6rem;
     max-height: 22rem; overflow: auto; margin-top: .6rem; }
+  .picker { margin-bottom: .6rem; padding: .6rem; background: var(--paper-2); border: 1px solid var(--line); border-radius: 5px; }
   .pictures button { display: flex; flex-direction: column; gap: .3rem; padding: .3rem; font-size: .75rem; overflow-wrap: anywhere; }
   .pictures img { width: 100%; height: 90px; object-fit: cover; }
   pre { background: #fff; border: 1px solid var(--line); border-radius: 5px; padding: .7rem; overflow: auto;
@@ -326,7 +327,7 @@ async function devlog() {
       say("Saved. Preview to see it, or publish when you're ready.");
     };
     form.append(page, el("div", { className: "row" }, el("button", { className: "main", onclick: () => run("Saving...", saveNow) }, "Save post")));
-    await pictures(form, rich, picker);
+    await pictures(rich, picker);
   }
   return postForm;
 }
@@ -337,7 +338,7 @@ function spoken(day) {
 
 // The press kit's pictures. On the page a click puts the picture after the paragraph holding the cursor
 // and its caption is written under it there; in Text a caption is typed here first.
-async function pictures(form, rich, picker) {
+async function pictures(rich, picker) {
   const grid = el("div", { className: "pictures" });
   const caption = el("input", { type: "text" });
   const captionRow = el("label", { hidden: true }, "Caption", caption);
@@ -394,7 +395,7 @@ async function pictures(form, rich, picker) {
   };
   panel.append(el("label", {}, "Pictures from the press kit"), hint, captionRow,
     el("div", { className: "row" }, "Add a new one:", file), grid);
-  form.append(panel);
+  rich.box.insertBefore(panel, rich.box.querySelector(".pm, textarea.text"));
   sync();
   panel.hidden = true;
   await load();
