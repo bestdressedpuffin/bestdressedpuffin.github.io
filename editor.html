@@ -67,10 +67,10 @@
   .pm figure .pic-x { display: none; position: absolute; top: .5rem; right: .5rem; }
   .pm figure:hover .pic-x { display: block; }
   .pm figcaption:has(> br:only-child)::before { content: attr(data-empty); color: var(--soft); opacity: .7; }
-  .pm .note { background: #fff3c4; border-left: 4px solid #d9a21b; padding: .3rem .8rem; border-radius: 3px; }
-  .pm .note::before { content: attr(data-note); display: block; font: 600 .7rem/1.4 var(--sans); font-style: normal;
+  .pm.kind-post .note { background: #fff3c4; border-left: 4px solid #d9a21b; padding: .3rem .8rem; border-radius: 3px; }
+  .pm.kind-post .note::before { content: attr(data-note); display: block; font: 600 .7rem/1.4 var(--sans); font-style: normal;
     text-transform: uppercase; letter-spacing: .08em; color: #7a5a00; }
-  .pm tr.no-head { display: none; }
+  .pm.kind-pitch tr.no-head { display: none; }
   .pm.lede-all p { font-size: 1.2rem; color: var(--ink-soft); }
   .sitepage.post { max-width: 46rem; margin: 0 auto; }
   .post time input, .post h1 input { font: inherit; color: inherit; background: transparent; border: 0;
@@ -195,7 +195,7 @@ let live = [];  // the on-page editors of the view being shown
 // What read() hands back is what a save sends: the Markdown, and (on the page) the words each block showed.
 async function richField({ label, value, kind, heading = "", lede = false, onPicture = null }) {
   const box = el("div", { className: "rich" });
-  const root = el("div", { className: "pm" + (lede ? " lede-all" : "") });
+  const root = el("div", { className: "pm kind-" + kind + (lede ? " lede-all" : "") });
   const text = el("textarea", { className: "text", hidden: true, ariaLabel: label });
   const link = el("input", { type: "text", placeholder: "https://...", ariaLabel: "Link address" });
   const linkbar = el("div", { className: "linkbar", hidden: true }, link);

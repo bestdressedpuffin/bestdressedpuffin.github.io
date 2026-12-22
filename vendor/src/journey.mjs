@@ -112,6 +112,19 @@ await page.select('select[aria-label="Game"]', "skyfront-dreadnought"); await sl
 check("pitch table shows without its empty header row", await page.evaluate(() =>
   [...document.querySelectorAll(".pm tr.no-head")].length > 0 && [...document.querySelectorAll(".pm tr.no-head")].every(r => getComputedStyle(r).display === "none")));
 await shot("pitch");
+// build.py drops private notes only from posts, so only a post's editor draws the box
+check("a private-note box and a hidden table header belong to the right kind of text", await page.evaluate(() => {
+  const probe = kind => {
+    const d = document.createElement("div"); d.className = "pm kind-" + kind;
+    d.innerHTML = '<p class="note">x</p><table><tr class="no-head"><td>y</td></tr></table>';
+    document.body.append(d);
+    const out = { box: getComputedStyle(d.querySelector(".note")).borderLeftWidth !== "0px",
+      hidden: getComputedStyle(d.querySelector("tr")).display === "none" };
+    d.remove(); return out;
+  };
+  const post = probe("post"), pitch = probe("pitch"), home = probe("home");
+  return post.box && !post.hidden && !pitch.box && pitch.hidden && !home.box && !home.hidden;
+}));
 await page.click('[data-view="devlog"]'); await sleep(300);
 await page.select('select[aria-label="Game"]', "y2k"); await sleep(500);
 const ids = await page.$$eval('select[aria-label="Post"] option', o => o.map(x => x.value).filter(Boolean));

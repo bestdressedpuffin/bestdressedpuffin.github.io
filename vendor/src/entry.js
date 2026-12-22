@@ -56,7 +56,8 @@ const figureSchema = $nodeSchema("figure", () => ({
   },
 }));
 
-// The builder leaves these paragraphs off the website (build.py strip_notes); they show here in a marked box.
+// Marks the paragraphs build.py's strip_notes leaves off a post or retrospective. The page's style only shows the
+// box for posts: pitch and front-page text is published whole.
 function isNote(node) {
   if (node.type.name !== "paragraph" || !node.textContent.trim()) return false;
   const text = node.textContent.trim().toLowerCase();
@@ -77,7 +78,7 @@ const notes = $prose(() => new Plugin({
         if (isNote(node)) marked.push(Decoration.node(offset, offset + node.nodeSize,
           { class: "note", "data-note": "Private note: left off the website" }));
       });
-      // build.py drops a facts table's header row when it is empty, so it is hidden here too
+      // build.py's load_pitch drops a pitch table's empty header row; the page's style hides it for pitches only
       state.doc.descendants((node, pos) => {
         if (node.type.name === "table_header_row" && !node.textContent.trim())
           marked.push(Decoration.node(pos, pos + node.nodeSize, { class: "no-head" }));

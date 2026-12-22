@@ -41,12 +41,23 @@ def look(block: str, kind: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(render(block, kind))).replace("> <", "><").strip()
 
 
+# The characters Python-Markdown unescapes after a backslash; before any other the site would show the backslash.
+KEPT = set("\\`*_{}[]()>#+-.!|")
+
+
+def unescape(m: re.Match) -> str:
+    c = m.group(1)
+    if c in KEPT or c.isalnum() or c.isspace():
+        return m.group(0)
+    return "&lt;" if c == "<" else c  # an unescaped < would start a tag
+
+
 def tidy(block: str) -> str:
-    """Undo the two things the editor's Markdown writer does to words it was not asked to change."""
+    """Undo what the editor's Markdown writer does to words it was not asked to change."""
     out = []
     for i, part in enumerate(re.split(r"(`+[^`]*`+)", block)):
         if i % 2 == 0:  # outside code
-            part = part.replace("\\~", "~")  # the site would show the backslash
+            part = re.sub(r"\\(.)", unescape, part)
             part = re.sub(r"<([^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)>", r"[\1](mailto:\1)", part)
         out.append(part)
     return "".join(out)

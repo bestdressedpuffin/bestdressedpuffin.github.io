@@ -614,6 +614,15 @@ class Editor(unittest.TestCase):
         lf = lambda data: data.replace(b"\r\n", b"\n")
         self.assertEqual(lf(path.read_bytes()), lf(before).replace(b"~1938.", b"~1938, today."))
 
+    # Intent: "fix the two serializer quirks" (the editor's writer also escapes & and < before a letter)
+    def test_the_editors_escapes_before_ampersands_and_angle_brackets_are_undone(self):
+        _, post = self.new_post("Plain words.")
+        status, data = self.save_from_page(post, "R\\&D and AT\\&T, \\<blink> and \\*stars\\*.",
+                                           ["R&DandAT&T,<blink>and*stars*."])
+        self.assertEqual(status, 200, data)
+        path = self.site / "content" / "y2k" / "DEVLOG.md"
+        self.assertIn("R&D and AT&T, &lt;blink> and \\*stars\\*.", path.read_text(encoding="utf-8"))
+
     # Intent: "page addresses ... unchanged": the text view shows the file's own wording
     def test_the_text_view_shows_the_files_wording_for_unchanged_blocks(self):
         status, data = self.ask("/api/merge", {"original": "A *b* c.\n\n- x\n- y", "kind": "post",
