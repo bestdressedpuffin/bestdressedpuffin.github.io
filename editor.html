@@ -233,10 +233,11 @@ async function richField({ label, value, kind, heading = "", lede = false, onPic
   linkbar.append(el("button", { type: "button", onclick: add }, "Add link"),
     el("button", { type: "button", onclick: () => setLink("") }, "Remove link"),
     el("button", { type: "button", onclick: () => { linkbar.hidden = true; } }, "Cancel"));
-  if (onPicture) tool("picture", "Put a picture after this paragraph", "Picture", onPicture);
+  if (onPicture) tool("picture", "Picture: put one after this paragraph", "Picture", onPicture);
 
   const modes = { page: el("button", { type: "button", ariaPressed: "true" }, "On the page"),
     text: el("button", { type: "button", ariaPressed: "false", title: "Show the Markdown" }, "Text") };
+  for (const [m, b] of Object.entries(modes)) b.dataset.mode = m;
   const switchTo = async next => {
     if (next === mode) return;
     if (next === "text") {
@@ -256,7 +257,7 @@ async function richField({ label, value, kind, heading = "", lede = false, onPic
     box.dispatchEvent(new CustomEvent("mode"));
     refresh();
   };
-  for (const [m, b] of Object.entries(modes)) b.onclick = () => run("Switching...", () => switchTo(m));
+  for (const [m, b] of Object.entries(modes)) b.onclick = () => run("Switching...", async () => { await switchTo(m); say(""); });
   text.addEventListener("input", () => dirty = true);
   bar.append(el("span", { className: "space" }), modes.page, modes.text, linkbar);
   box.append(...(heading ? [el("h2", {}, heading)] : []), ...(label && !heading && kind !== "post" ? [el("label", {}, label)] : []),
@@ -264,7 +265,11 @@ async function richField({ label, value, kind, heading = "", lede = false, onPic
   return {
     box, text, mode: () => mode,
     picture: ref => editor.picture(ref),
-    read: () => mode === "page" ? { value: editor.markdown(), looks: editor.looks() } : { value: text.value },
+    read: () => {
+      if (mode !== "page") return { value: text.value };
+      if (editor.uncaptioned()) throw new Error("Write a caption under each picture first.");
+      return { value: editor.markdown(), looks: editor.looks() };
+    },
   };
 }
 

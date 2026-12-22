@@ -34,8 +34,8 @@ def run(folder, *args):
 def trim(content: Path) -> None:
     for devlog in content.glob("*/DEVLOG.md"):
         first, *posts = re.split(r"^(?=## )", devlog.read_text(encoding="utf-8"), flags=re.M)
-        kept = posts[:2] + [p for p in posts[2:]
-                            if devlog.parent.name == "y2k" and p.startswith(("## 7 October", "## 23 October"))]
+        extra = {"y2k": ("## 7 October", "## 23 October"), "skyfront-dreadnought": ("## 22 August",)}
+        kept = posts[:2] + [p for p in posts[2:] if p.startswith(extra.get(devlog.parent.name, ()))]
         devlog.write_text(first + "".join(kept), encoding="utf-8")
 
 
@@ -551,6 +551,84 @@ class Editor(unittest.TestCase):
                 self.assertEqual((self.site / "docs" / "index.html").read_bytes(), old)
                 self.assertEqual(list(self.site.glob("docs*.building")), [])
                 run(self.site, "git", "checkout", "-q", "content")
+
+    # Intent: "On save keep the exact text of every block whose rendered look is unchanged"
+    def new_post(self, body):
+        new = {"game": "y2k", "post": "new", "date": "12 October 2026", "title": "Words", "body": body}
+        return new, self.ok("/api/post", new)["post"]
+
+    def save_from_page(self, post, markdown, looks):
+        form = self.ok(f"/api/post?game=y2k&post={post}")
+        return self.ask("/api/post", {"game": "y2k", "post": post, "version": form["version"], "date": form["date"],
+                                      "title": form["title"], "body": markdown, "looks": looks})
+
+    def test_saving_from_the_page_changes_only_the_block_that_was_edited(self):
+        path = self.site / "content" / "y2k" / "DEVLOG.md"
+        _, post = self.new_post("First *words* here.\n\n\n- one\n- two\n\nLast paragraph.")
+        before = path.read_bytes()
+        # how the page editor writes the same text: other emphasis marks, other bullets, one paragraph changed
+        status, data = self.save_from_page(post, "First _words_ here.\n\n* one\n* two\n\nLast paragraph changed.",
+                                           ["Firstwordshere.", "onetwo", "Lastparagraphchanged."])
+        self.assertEqual(status, 200, data)
+        self.assertEqual(path.read_bytes(), before.replace(b"Last paragraph.", b"Last paragraph changed."))
+
+    def test_a_save_whose_words_differ_from_the_editors_is_refused(self):
+        path = self.site / "content" / "y2k" / "DEVLOG.md"
+        _, post = self.new_post("First paragraph.\n\nSecond paragraph.")
+        before = path.read_bytes()
+        for name, looks in {"other words": ["Firstparagraph.", "Secondparagraphs."],
+                            "a block fewer": ["Firstparagraph."], "a block more": ["Firstparagraph.", "Secondparagraph.", "x"]}.items():
+            with self.subTest(name):
+                status, data = self.save_from_page(post, "First paragraph.\n\nSecond paragraph.", looks)
+                self.assertEqual(status, 409, data)
+                self.assertIn("different words", data["error"])
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_a_save_from_the_page_that_would_split_the_post_is_refused(self):
+        path = self.site / "content" / "y2k" / "DEVLOG.md"
+        _, post = self.new_post("Only paragraph.")
+        before = path.read_bytes()
+        status, data = self.save_from_page(post, "Only paragraph.\n\n## Heading", ["Onlyparagraph.", "Heading"])
+        self.assertEqual(status, 409, data)
+        self.assertIn('"## "', data["error"])
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_a_retrospective_keeps_its_own_headings(self):
+        path = self.site / "content" / "skyfront-dreadnought" / "RETROSPECTIVE.md"
+        before = path.read_bytes()
+        form = self.ok("/api/post?game=skyfront-dreadnought&post=retro")
+        self.assertIn("\n## ", "\n" + form["body"])
+        status, data = self.ask("/api/post", {"game": "skyfront-dreadnought", "post": "retro", "version": form["version"],
+                                              "date": form["date"], "title": form["title"], "body": form["body"]})
+        self.assertEqual(status, 200, data)
+        self.assertEqual(path.read_bytes(), before)
+
+    # Intent: "fix the two serializer quirks found in planning (\~ escape, email link rewrite)"
+    def test_the_editors_two_rewrites_of_unchanged_words_are_undone(self):
+        path = self.site / "content" / "y2k" / "DEVLOG.md"
+        _, post = self.new_post("Mail [me@example.com](mailto:me@example.com) from Europe, ~1938.")
+        before = path.read_bytes()
+        status, data = self.save_from_page(post, "Mail <me@example.com> from Europe, \\~1938, today.",
+                                           ["Mailme@example.comfromEurope,~1938,today."])
+        self.assertEqual(status, 200, data)
+        lf = lambda data: data.replace(b"\r\n", b"\n")
+        self.assertEqual(lf(path.read_bytes()), lf(before).replace(b"~1938.", b"~1938, today."))
+
+    # Intent: "page addresses ... unchanged": the text view shows the file's own wording
+    def test_the_text_view_shows_the_files_wording_for_unchanged_blocks(self):
+        status, data = self.ask("/api/merge", {"original": "A *b* c.\n\n- x\n- y", "kind": "post",
+                                               "text": "A _b_ c.\n\n* x\n* y\n\nNew."})
+        self.assertEqual((status, data), (200, {"text": "A *b* c.\n\n- x\n- y\n\nNew."}))
+
+    # Intent: "127.0.0.1 only with its token, no network use"
+    def test_the_editor_script_and_style_need_the_token_and_use_no_network(self):
+        for name in ("/milkdown.js", "/style.css"):
+            with self.subTest(name):
+                self.assertEqual(self.ask(name, headers={})[0], 403)
+        with urllib.request.urlopen(self.base + f"/milkdown.js?t={self.token}", timeout=30) as res:
+            script = res.read().decode("utf-8")
+        self.assertIn("SiteEditor", script)
+        self.assertNotRegex(script, r"""(fetch|XMLHttpRequest|WebSocket|sendBeacon)\s*\(\s*["'`]https?:""")
 
 
 if __name__ == "__main__":

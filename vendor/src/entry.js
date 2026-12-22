@@ -1,6 +1,6 @@
 // The site editor's on-page text editor: Milkdown (ProseMirror) set up for the site's Markdown.
 // Built into ../milkdown.js by build.mjs; editor.html calls window.SiteEditor.create().
-import { Editor, rootCtx, defaultValueCtx, editorViewCtx, commandsCtx } from "@milkdown/kit/core";
+import { Editor, rootCtx, defaultValueCtx, editorViewCtx, commandsCtx, remarkStringifyOptionsCtx } from "@milkdown/kit/core";
 import { commonmark, toggleStrongCommand, toggleEmphasisCommand, wrapInHeadingCommand, turnIntoTextCommand,
   toggleBulletListCommand, toggleOrderedListCommand } from "@milkdown/kit/preset/commonmark";
 import { gfm } from "@milkdown/kit/preset/gfm";
@@ -117,7 +117,12 @@ function create({ root, markdown, picture, changed }) {
   pictureUrl = picture || pictureUrl;
   const watch = $prose(() => new Plugin({ view: () => ({ update: (v, before) => changed?.(!before.doc.eq(v.state.doc)) }) }));
   const made = Editor.make()
-    .config(ctx => { ctx.set(rootCtx, root); ctx.set(defaultValueCtx, markdown); })
+    .config(ctx => {
+      ctx.set(rootCtx, root);
+      ctx.set(defaultValueCtx, markdown);
+      // the dash and one space the files already use for lists
+      ctx.update(remarkStringifyOptionsCtx, options => ({ ...options, bullet: "-", listItemIndent: "one" }));
+    })
     .use(commonmark).use(gfm).use(history).use(clipboard)
     .use(figures).use(figureSchema).use(notes).use(figureBehaviour).use(watch)
     .create();
@@ -177,6 +182,12 @@ function create({ root, markdown, picture, changed }) {
       return { strong: has(marks.strong), em: has(marks.emphasis), link: has(marks.link),
         heading: $from.parent.type.name === "heading" && $from.parent.attrs.level === 3,
         bullets: inside("bullet_list"), numbers: inside("ordered_list"), figure: $from.parent.type.name === "figure" };
+    },
+    // Pictures still waiting for a caption.
+    uncaptioned() {
+      let n = 0;
+      view().state.doc.forEach(node => { if (node.type.name === "figure" && !node.textContent.trim()) n++; });
+      return n;
     },
     focus: () => view().focus(),
     destroy: () => editor.destroy(),

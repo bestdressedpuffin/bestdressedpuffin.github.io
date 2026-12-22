@@ -3,7 +3,14 @@
   "private": true,
   "description": "Builds ../milkdown.js, the on-page editor the site editor serves. See ../README.md.",
   "type": "module",
-  "scripts": { "build": "node build.mjs" },
-  "dependencies": { "@milkdown/kit": "7.26.1" },
-  "devDependencies": { "esbuild": "0.25.12" }
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@milkdown/kit": "7.26.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "puppeteer-core": "^26.3.0"
+  }
 }
