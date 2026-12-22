@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Site editor</title>
 <link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css?t=__TOKEN__">
 <style>
-  :root { --paper: #f5f0e6; --paper-2: #ebe3d4; --ink: #1b2230; --soft: #4a5263; --beak: #b8441c; --line: #d8cebb; }
+  :root { --soft: var(--ink-soft); }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
   header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
@@ -16,8 +17,8 @@
   main { max-width: 900px; margin: 0 auto; padding: 1.2rem; }
   button, select, input, textarea { font: inherit; color: inherit; }
   button, select { border: 1px solid var(--line); border-radius: 5px; background: #fff; color: var(--ink); padding: .35rem .8rem; cursor: pointer; }
-  button.main { background: var(--beak); border-color: var(--beak); color: #fff; }
-  header button[aria-current="page"] { background: var(--paper-2); border-color: var(--beak); font-weight: 600; }
+  button.main { background: var(--beak-dark); border-color: var(--beak-dark); color: #fff; }
+  header button[aria-current="page"] { background: var(--paper-2); border-color: var(--beak-dark); font-weight: 600; }
   button:disabled { opacity: .5; cursor: default; }
   label { display: block; margin: 1rem 0 .25rem; font-weight: 600; }
   input[type=text], textarea { width: 100%; padding: .5rem .65rem; background: #fff; border: 1px solid var(--line); border-radius: 5px; }
@@ -41,6 +42,41 @@
   .versions { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
   .versions label { margin: .3rem 0; }
   .versions img { display: block; max-width: 100%; max-height: 18rem; margin-top: .4rem; }
+
+  main { min-height: 0; }
+  [hidden] { display: none !important; }
+  .pm td p, .pm th p { margin: 0; }
+  /* The text itself is drawn by style.css, as on the site; these rules only make it editable. */
+  .sitepage { font: 17px/1.65 var(--sans); background: var(--paper); }
+  .rich { margin: 1.2rem 0; }
+  .rich > h2 { margin-top: 1rem; }
+  .tools { position: sticky; top: 3.1rem; z-index: 1; display: flex; flex-wrap: wrap; gap: .3rem; align-items: center;
+    padding: .4rem; margin-bottom: .6rem; background: var(--paper-2); border: 1px solid var(--line); border-radius: 5px; }
+  .tools button { min-width: 2.2rem; padding: .25rem .55rem; }
+  .tools button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .tools .space { flex: 1; }
+  .linkbar { display: flex; gap: .4rem; flex-wrap: wrap; width: 100%; }
+  .linkbar input { flex: 1; min-width: 12rem; padding: .3rem .5rem; border: 1px solid var(--line); border-radius: 5px; }
+  .pm .ProseMirror { outline: none; min-height: 8rem; padding: .2rem .4rem; background: #fffdf8; border: 1px solid var(--line); border-radius: 5px; }
+  .pm .ProseMirror:focus { border-color: var(--beak-dark); }
+  .pm .ProseMirror > :first-child { margin-top: .8rem; }
+  .pm .ProseMirror > :last-child { margin-bottom: .8rem; }
+  .pm figure { position: relative; }
+  .pm figure .pic { position: relative; }
+  .pm figure .pic-x { display: none; position: absolute; top: .5rem; right: .5rem; }
+  .pm figure:hover .pic-x { display: block; }
+  .pm figcaption:has(> br:only-child)::before { content: attr(data-empty); color: var(--soft); opacity: .7; }
+  .pm .note { background: #fff3c4; border-left: 4px solid #d9a21b; padding: .3rem .8rem; border-radius: 3px; }
+  .pm .note::before { content: attr(data-note); display: block; font: 600 .7rem/1.4 var(--sans); font-style: normal;
+    text-transform: uppercase; letter-spacing: .08em; color: #7a5a00; }
+  .pm tr.no-head { display: none; }
+  .pm.lede-all p { font-size: 1.2rem; color: var(--ink-soft); }
+  .sitepage.post { max-width: 46rem; margin: 0 auto; }
+  .post time input, .post h1 input { font: inherit; color: inherit; background: transparent; border: 0;
+    border-bottom: 1px dashed var(--line); border-radius: 0; padding: 0; width: 100%; }
+  .post time input { width: 14rem; }
+  .post .row { margin: .3rem 0 1rem; }
+  textarea.text { min-height: 24rem; font: .95rem/1.5 ui-monospace, Consolas, monospace; }
 </style>
 </head>
 <body>
@@ -55,6 +91,7 @@
 </header>
 <p id="message" role="status"></p>
 <main></main>
+<script src="/milkdown.js?t=__TOKEN__"></script>
 <script>
 const TOKEN = "__TOKEN__";
 history.replaceState(null, "", location.pathname + "?t=" + TOKEN);
@@ -119,21 +156,116 @@ const NAMES = { "Kicker": "Small line above the studio name", "Search descriptio
   "Intro": "Front page introduction", "About": "About", "Tagline": "Tagline", "Blurb": "Short description on the front page" };
 
 // The front page and the pitches are both a handful of named pieces of one file.
-async function partsForm(path, params, save) {
+async function partsForm(path, params, save, kind) {
   const data = await api(path, params);
-  const inputs = data.fields.map(f => {
-    const made = field(NAMES[f.name] || f.name, f.value, f.long);
-    main.append(made.box);
-    return [f.name, made.input];
-  });
+  const inputs = [];
+  for (const f of data.fields) {
+    const label = NAMES[f.name] || f.name;
+    if (f.long) {
+      const made = await richField({ label, value: f.value, kind, lede: f.name === "Intro",
+        heading: kind === "pitch" && f.name !== "Pitch" ? f.name : "" });
+      main.append(made.box);
+      inputs.push([f.name, made]);
+    } else {
+      const made = field(label, f.value, false);
+      main.append(made.box);
+      inputs.push([f.name, { read: () => ({ value: made.input.value }) }]);
+    }
+  }
   const saveNow = async () => {
-    await api(path, {}, { ...save, version: data.version, values: Object.fromEntries(inputs.map(([n, i]) => [n, i.value])) });
+    const values = {}, looks = {};
+    for (const [name, part] of inputs) {
+      const got = part.read();
+      values[name] = got.value;
+      if (got.looks) looks[name] = got.looks;
+    }
+    await api(path, {}, { ...save, version: data.version, values, looks });
     dirty = false;
     await show(view);
     say("Saved. Preview to see it, or publish when you're ready.");
   };
   main.append(el("div", { className: "row" },
     el("button", { className: "main", onclick: () => run("Saving...", saveNow) }, "Save")));
+}
+
+let live = [];  // the on-page editors of the view being shown
+
+// One piece of long text, edited on the page as the site shows it, or as Markdown after pressing Text.
+// What read() hands back is what a save sends: the Markdown, and (on the page) the words each block showed.
+async function richField({ label, value, kind, heading = "", lede = false, onPicture = null }) {
+  const box = el("div", { className: "rich" });
+  const root = el("div", { className: "pm" + (lede ? " lede-all" : "") });
+  const text = el("textarea", { className: "text", hidden: true, ariaLabel: label });
+  const link = el("input", { type: "text", placeholder: "https://...", ariaLabel: "Link address" });
+  const linkbar = el("div", { className: "linkbar", hidden: true }, link);
+  const bar = el("div", { className: "tools" });
+  const buttons = {};
+  let mode = "page", quiet = false;
+  const picture = ref => "/picture?" + new URLSearchParams({ t: TOKEN, game, ref });
+  const made = SiteEditor.create({ root, markdown: value, picture, changed: docChanged => {
+    if (docChanged && !quiet) dirty = true;
+    refresh();
+  } });
+  const editor = await made.ready;
+  live.push(editor);
+  function refresh() {
+    if (mode !== "page") return;
+    const on = editor.state();
+    for (const [name, key] of [["bold", "strong"], ["italic", "em"], ["heading", "heading"], ["bullets", "bullets"],
+      ["numbers", "numbers"], ["link", "link"]]) buttons[name].setAttribute("aria-pressed", String(on[key]));
+  }
+  const tool = (name, title, shown, go) => {
+    const b = buttons[name] = el("button", { type: "button", title, ariaPressed: "false" }, shown);
+    b.onmousedown = e => e.preventDefault();  // keeps the selection in the text
+    b.onclick = () => { go(); refresh(); };
+    bar.append(b);
+  };
+  const press = fn => () => { fn(); editor.focus(); };
+  tool("bold", "Bold (Ctrl+B)", el("b", {}, "B"), press(() => editor.bold()));
+  tool("italic", "Italics (Ctrl+I)", el("i", {}, "I"), press(() => editor.italic()));
+  tool("heading", "Heading", "H", press(() => editor.heading()));
+  tool("bullets", "Bullet list", "\u2022 List", press(() => editor.bullets()));
+  tool("numbers", "Numbered list", "1. List", press(() => editor.numbers()));
+  tool("link", "Link", "Link", () => { linkbar.hidden = !linkbar.hidden; if (!linkbar.hidden) link.focus(); });
+  const setLink = href => { editor.link(href); link.value = ""; linkbar.hidden = true; };
+  const add = () => link.value.trim() && setLink(link.value.trim());
+  link.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add(); } };
+  linkbar.append(el("button", { type: "button", onclick: add }, "Add link"),
+    el("button", { type: "button", onclick: () => setLink("") }, "Remove link"),
+    el("button", { type: "button", onclick: () => { linkbar.hidden = true; } }, "Cancel"));
+  if (onPicture) tool("picture", "Put a picture after this paragraph", "Picture", onPicture);
+
+  const modes = { page: el("button", { type: "button", ariaPressed: "true" }, "On the page"),
+    text: el("button", { type: "button", ariaPressed: "false", title: "Show the Markdown" }, "Text") };
+  const switchTo = async next => {
+    if (next === mode) return;
+    if (next === "text") {
+      // the wording the file would hold, so unchanged paragraphs read exactly as written
+      text.value = (await api("/api/merge", {}, { original: value, text: editor.markdown(), kind })).text;
+    } else {
+      quiet = true;
+      editor.setMarkdown(text.value);
+      quiet = false;
+    }
+    mode = next;
+    root.hidden = mode === "text";
+    text.hidden = mode === "page";
+    for (const b of Object.values(buttons)) b.hidden = mode === "text";
+    linkbar.hidden = true;
+    for (const [m, b] of Object.entries(modes)) b.setAttribute("aria-pressed", String(m === mode));
+    box.dispatchEvent(new CustomEvent("mode"));
+    refresh();
+  };
+  for (const [m, b] of Object.entries(modes)) b.onclick = () => run("Switching...", () => switchTo(m));
+  text.addEventListener("input", () => dirty = true);
+  bar.append(el("span", { className: "space" }), modes.page, modes.text, linkbar);
+  box.append(...(heading ? [el("h2", {}, heading)] : []), ...(label && !heading && kind !== "post" ? [el("label", {}, label)] : []),
+    bar, root, text);
+  return {
+    box, text, mode: () => mode,
+    picture: ref => editor.picture(ref),
+    read: () => mode === "page" ? { value: editor.markdown(), looks: editor.looks() } : { value: text.value },
+  };
 }
 
 async function devlog() {
@@ -154,36 +286,42 @@ async function devlog() {
     const today = new Date();
     const post = id === "new" ? { version: "", date: spoken(today), title: "", body: "" }
       : await api("/api/post", { game, post: id });
+    live.forEach(e => e.destroy());
+    live = [];
     form.replaceChildren();
     dirty = false;
     select.value = id === "new" ? "" : id;
-    const date = field("Date", post.date, false);
-    const title = field("Title", post.title, false);
-    if (post.fixed) { date.input.disabled = title.input.disabled = true; }
+    // The post sits on a page like its own web page: date and title above, then the text.
+    const when = el("input", { type: "text", value: post.date, ariaLabel: "Date" });
+    const headline = el("input", { type: "text", value: post.title, ariaLabel: "Title", placeholder: "Title" });
+    for (const input of [when, headline]) input.addEventListener("input", () => dirty = true);
+    const page = el("article", { className: "sitepage post" }, el("time", {}, when), el("h1", {}, headline));
+    if (post.fixed) when.disabled = headline.disabled = true;
     else {
       const calendar = el("input", { type: "date", ariaLabel: "Pick a date" });
       calendar.onchange = () => {
         if (!calendar.value) return;
-        date.input.value = spoken(new Date(calendar.value + "T12:00:00"));
+        when.value = spoken(new Date(calendar.value + "T12:00:00"));
         dirty = true;
       };
-      date.box.append(el("div", { className: "row" }, "Or pick one:", calendar));
-      if (id !== "new") date.box.append(el("p", { className: "hint" },
+      page.append(el("div", { className: "row" }, "Or pick one:", calendar));
+      if (id !== "new") page.append(el("p", { className: "hint" },
         "A published post keeps its web address when you change its date or title."));
     }
-    const body = field("Post", post.body, true,
-      "Blank line between paragraphs. ### makes a heading. A paragraph written entirely in *italics* is left off the website. It is still saved in Git, which others may be able to read.");
-    body.input.className = "tall";
+    const picker = { show() {} };
+    const rich = await richField({ label: "Post", value: post.body, kind: "post", onPicture: () => picker.show() });
+    page.append(rich.box, el("p", { className: "hint" },
+      "A paragraph written entirely in italics, or starting \"A note before posting\", shows in a yellow box: it is left off the website, but it is still saved in Git, which others may be able to read."));
     const saveNow = async () => {
+      const got = rich.read();
       const saved = await api("/api/post", {}, { game, post: id, version: post.version,
-        date: date.input.value, title: title.input.value, body: body.input.value });
+        date: when.value, title: headline.value, body: got.value, looks: got.looks });
       dirty = false;
       await (await show("devlog"))(saved.post);
       say("Saved. Preview to see it, or publish when you're ready.");
     };
-    form.append(date.box, title.box, body.box,
-      el("div", { className: "row" }, el("button", { className: "main", onclick: () => run("Saving...", saveNow) }, "Save post")));
-    await pictures(form, body.input);
+    form.append(page, el("div", { className: "row" }, el("button", { className: "main", onclick: () => run("Saving...", saveNow) }, "Save post")));
+    await pictures(form, rich, picker);
   }
   return postForm;
 }
@@ -192,10 +330,32 @@ function spoken(day) {
   return day.getDate() + " " + day.toLocaleString("en-GB", { month: "long" }) + " " + day.getFullYear();
 }
 
-async function pictures(form, body) {
+// The press kit's pictures. On the page a click puts the picture after the paragraph holding the cursor
+// and its caption is written under it there; in Text a caption is typed here first.
+async function pictures(form, rich, picker) {
   const grid = el("div", { className: "pictures" });
   const caption = el("input", { type: "text" });
+  const captionRow = el("label", { hidden: true }, "Caption", caption);
+  const hint = el("p", { className: "hint" });
+  const panel = el("div", { className: "picker", hidden: true });
+  const body = rich.text;
+  const sync = () => {
+    const onPage = rich.mode() === "page";
+    captionRow.hidden = onPage;
+    hint.textContent = onPage
+      ? "Click a picture to put it after the paragraph your cursor is in, then write its caption under it. Newest names first."
+      : "Write a caption, then click a picture to put it in the post where your cursor is. Newest names first.";
+    if (!onPage) panel.hidden = false;
+  };
+  picker.show = () => { panel.hidden = !panel.hidden; sync(); };
+  rich.box.addEventListener("mode", sync);
   const insert = ref => {
+    if (rich.mode() === "page") {
+      rich.picture(ref);
+      panel.hidden = true;
+      say("Picture added. Write its caption under it, then save the post.");
+      return;
+    }
     const words = caption.value.replace(/[\[\]]/g, "").trim();
     if (!words) {
       say("Write a caption for the picture first, then click the picture.", true);
@@ -222,15 +382,16 @@ async function pictures(form, body) {
       const added = await api("/api/upload", { game, name: picked.name }, picked);
       await load();
       say("Added to the press kit.");
-      if (caption.value.trim()) insert(added.ref);
+      if (rich.mode() === "page" || caption.value.trim()) insert(added.ref);
       else say("Added to the press kit. Write a caption and click it to put it in the post.");
     });
     file.value = "";
   };
-  form.append(el("label", {}, "Pictures from the press kit"),
-    el("p", { className: "hint" }, "Write a caption, then click a picture to put it in the post where your cursor is. Newest names first."),
-    el("label", {}, "Caption", caption),
+  panel.append(el("label", {}, "Pictures from the press kit"), hint, captionRow,
     el("div", { className: "row" }, "Add a new one:", file), grid);
+  form.append(panel);
+  sync();
+  panel.hidden = true;
   await load();
 }
 
@@ -238,9 +399,11 @@ async function show(name) {
   view = name;
   dirty = false;
   document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-current", b.dataset.view === name ? "page" : "false"));
+  live.forEach(e => e.destroy());
+  live = [];
   main.replaceChildren();
-  if (name === "front") await partsForm("/api/home", {}, {});
-  if (name === "pitch") { main.append(gamePicker()); await partsForm("/api/pitch", { game }, { game }); }
+  if (name === "front") await partsForm("/api/home", {}, {}, "home");
+  if (name === "pitch") { main.append(gamePicker()); await partsForm("/api/pitch", { game }, { game }, "pitch"); }
   if (name === "devlog") { main.append(gamePicker()); return devlog(); }
 }
 

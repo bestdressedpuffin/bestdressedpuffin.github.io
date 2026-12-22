@@ -29,6 +29,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from PIL import Image
 
+import blocks
 import build
 
 SITE = build.SITE
@@ -44,8 +45,8 @@ LOCK = threading.Lock()  # saves, builds and publishing share the same files
 preview_url = ""
 
 
-class Refuse(Exception):
-    """Something the person has to put right; the message is shown as is."""
+Refuse = blocks.Refuse
+VENDOR = SITE / "vendor"
 
 
 # ---------------------------------------------------------------- content files
@@ -80,12 +81,13 @@ def one_line(value: str, name: str) -> str:
     return value
 
 
-def body_text(value: str, name: str) -> str:
+def body_text(value: str, name: str, split: bool = True) -> str:
     value = clean(value)
     if not value:
         raise Refuse(f"{name} is empty.")
-    # build.py starts a new post or section at every such line, even inside a code block
-    if re.search(r"^## ", value, flags=re.M):
+    # build.py starts a new post or section at every such line, even inside a code block;
+    # a retrospective is read whole, so its own headings are safe
+    if split and re.search(r"^## ", value, flags=re.M):
         raise Refuse(f"{name} has a line starting with \"## \", which would split it. Use \"### \" instead.")
     return value
 
@@ -106,7 +108,10 @@ def parts_of(path: Path, fields: list[str], sections: tuple[str, ...]) -> dict:
                        for n, m in found.items() if m]}
 
 
-def save_parts(path: Path, version: str, values: dict, sections: tuple[str, ...]) -> None:
+def save_parts(path: Path, version: str, values: dict, sections: tuple[str, ...], kind: str = "",
+               looks: dict | None = None) -> None:
+    """Change these named pieces. looks, from the on-page editor, holds for a piece the words each of its
+    blocks showed there: that piece is then saved keeping the exact text of every block that looks as it did."""
     old, nl = read_for_save(path, version)
     text = old
     for name, value in values.items():
@@ -114,8 +119,10 @@ def save_parts(path: Path, version: str, values: dict, sections: tuple[str, ...]
         m = (section_span if is_section else field_span)(text, name)
         if not m:
             raise Refuse(f"{path.name} has no \"{name}\" to change.")
-        value = body_text(value, name) if is_section else one_line(value, name)
         raw = m.group("value")
+        if is_section and looks and name in looks:
+            value = blocks.fit(raw.strip(), clean(value), looks[name], kind)
+        value = body_text(value, name) if is_section else one_line(value, name)
         if value == raw.strip():
             continue
         lead = raw[:len(raw) - len(raw.lstrip())]
@@ -201,13 +208,17 @@ def get_post(slug: str, post: str) -> dict:
     return {"version": version, **parse_section(split_devlog(text)[1][int(post)])}
 
 
-def save_post(slug: str, post: str, version: str, date: str, title: str, body: str) -> str:
-    """Change one post, or add one when post is "new". Returns the post's id."""
-    body = body_text(body, "The post")
+def save_post(slug: str, post: str, version: str, date: str, title: str, body: str,
+              looks: list | None = None) -> str:
+    """Change one post, or add one when post is "new". Returns the post's id. looks is what the
+    on-page editor showed, as for save_parts."""
     if post == "retro":
         path = game_file(slug, "RETROSPECTIVE.md")
         old, nl = read_for_save(path, version)
         head = re.match(r"(# .*\n)?\s*", old).group()
+        if looks is not None:
+            body = blocks.fit(old[len(head):].strip(), clean(body), looks, "post")
+        body = body_text(body, "The post", split=False)
         if body != old[len(head):].strip():
             save(path, old, head + body + "\n", nl)
         return post
@@ -217,6 +228,9 @@ def save_post(slug: str, post: str, version: str, date: str, title: str, body: s
     else:
         old, nl = read_for_save(path, version)
     intro, sections = split_devlog(old)
+    if looks is not None:
+        body = blocks.fit("" if post == "new" else parse_section(sections[int(post)])["body"], clean(body), looks, "post")
+    body = body_text(body, "The post")
     if post == "new":
         section = f"{heading_for(date, title)}\n\n{body}\n\n"
         check_unique(slug, clean(date), clean(title), -1)
@@ -721,6 +735,10 @@ class Editor(Local):
             self.answer(list_posts(q["game"]))
         elif path == "/api/post":
             self.answer(get_post(q["game"], q["post"]))
+        elif path == "/style.css":
+            self.send(200, (SITE / "style.css").read_bytes(), "text/css; charset=utf-8")
+        elif path == "/milkdown.js":
+            self.send(200, (VENDOR / "milkdown.js").read_bytes(), "text/javascript; charset=utf-8")
         elif path == "/api/pictures":
             self.answer(kit_pictures(q["game"]))
         elif path == "/picture":
@@ -735,14 +753,18 @@ class Editor(Local):
             return self.answer({"ref": add_picture(q["game"], q["name"], data)})
         d = json.loads(data or b"{}")
         if path == "/api/home":
-            save_parts(CONTENT / "home.md", d["version"], d["values"], ("Intro", "About"))
+            save_parts(CONTENT / "home.md", d["version"], d["values"], ("Intro", "About"), "home", d.get("looks"))
             self.answer({})
         elif path == "/api/pitch":
-            save_parts(game_file(d["game"], "PITCH.md"), d["version"], d["values"], PITCH_SECTIONS)
+            save_parts(game_file(d["game"], "PITCH.md"), d["version"], d["values"], PITCH_SECTIONS, "pitch",
+                       d.get("looks"))
             self.answer({})
         elif path == "/api/post":
             self.answer({"post": save_post(d["game"], d["post"], d.get("version", ""),
-                                           d["date"], d["title"], d["body"])})
+                                           d["date"], d["title"], d["body"], d.get("looks"))})
+        elif path == "/api/merge":
+            # what a save would write for this text, so the Text view shows the file's own wording
+            self.answer({"text": blocks.merge(d["original"], d["text"], d["kind"])})
         elif path == "/api/preview":
             build_site("--out", str(PREVIEW))
             self.answer({"url": preview_url})

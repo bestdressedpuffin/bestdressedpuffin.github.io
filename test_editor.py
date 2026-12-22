@@ -61,8 +61,10 @@ class Editor(unittest.TestCase):
         cls.temp = Path(tempfile.mkdtemp(prefix="bdp-test-"))
         seed = cls.temp / "seed" / "site"
         shutil.copytree(HERE / "content", seed / "content")
-        for name in ("build.py", "editor.py", "editor.html", "style.css", ".gitignore"):
+        for name in ("build.py", "blocks.py", "editor.py", "editor.html", "style.css", ".gitignore"):
             shutil.copy(HERE / name, seed / name)
+        (seed / "vendor").mkdir()
+        shutil.copy(HERE / "vendor" / "milkdown.js", seed / "vendor" / "milkdown.js")
         trim(seed / "content")
         make_kit(seed.parent, seed / "content")
         run(seed, sys.executable, "build.py")
