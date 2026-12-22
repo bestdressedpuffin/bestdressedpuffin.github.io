@@ -778,6 +778,9 @@ class Editor(Local):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    # The default backlog of 5 lets Windows refuse some of the browser's parallel connections under load,
+    # which the page reports as "The editor isn't running any more".
+    request_queue_size = 128
 
 
 def serve(handler, port: int = 0) -> Server:
