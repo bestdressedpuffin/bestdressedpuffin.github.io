@@ -57,6 +57,7 @@ def tidy(block: str) -> str:
     out = []
     for i, part in enumerate(re.split(r"(`+[^`]*`+)", block)):
         if i % 2 == 0:  # outside code
+            part = part.replace("\\\n", "  \n")  # the editor's line break; Python-Markdown wants two spaces
             part = re.sub(r"\\(.)", unescape, part)
             part = re.sub(r"<([^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)>", r"[\1](mailto:\1)", part)
         out.append(part)

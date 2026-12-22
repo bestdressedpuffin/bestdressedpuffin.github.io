@@ -623,6 +623,14 @@ class Editor(unittest.TestCase):
         path = self.site / "content" / "y2k" / "DEVLOG.md"
         self.assertIn("R&D and AT&T, &lt;blink> and \\*stars\\*.", path.read_text(encoding="utf-8"))
 
+    # Intent: "fix the two serializer quirks" (the editor writes Shift+Enter as a backslash at the end of the line)
+    def test_a_line_break_typed_on_the_page_saves_as_the_sites_line_break(self):
+        _, post = self.new_post("Plain words.")
+        status, data = self.save_from_page(post, "First line\\\nSecond line.", ["Firstline" "Secondline."])
+        self.assertEqual(status, 200, data)
+        path = self.site / "content" / "y2k" / "DEVLOG.md"
+        self.assertIn("First line  \nSecond line.", path.read_text(encoding="utf-8").replace("\r\n", "\n"))
+
     # Intent: "page addresses ... unchanged": the text view shows the file's own wording
     def test_the_text_view_shows_the_files_wording_for_unchanged_blocks(self):
         status, data = self.ask("/api/merge", {"original": "A *b* c.\n\n- x\n- y", "kind": "post",
