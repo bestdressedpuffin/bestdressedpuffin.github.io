@@ -1,6 +1,6 @@
 # How it started / how it's going: Skyfront: Valkyrie
 
-**How it started (22 to 24 September 2026):** a grey canyon of pillars in Godot, floating black spheres for enemies, and a flat blue rectangle pretending to be an aircraft carrier. After building fleet-scale airship battles in *Skyfront: Dreadnought*, I wanted to see what that same sky war felt like from inside an aether-powered flight harness, flying between the warships and landing boots-first on their decks. Even with black blobs and sliced-up prototype animations, the moment Ann banked out of a dogfight, dived onto the strip, and launched into a sword combo, I knew the mashup had legs!
+**How it started (22 to 24 September 2026):** a grey canyon of pillars in Godot, floating black spheres for enemies, and a flat blue rectangle pretending to be an aircraft carrier. After building fleet-scale airship battles in *Skyfront: Dreadnought*, I wanted to see what that same sky war felt like from inside an aether-powered flight harness, flying between the warships and landing boots-first on their decks. Even with black blobs and sliced-up prototype animations, the moment Ann banked out of a dogfight, dived onto the strip, and launched into a sword combo, I could see it coming together and was excited!  What I didn't know was how much effort goes into tweaking the "feel" of a game...
 
 ![How it started on 24 September 2026: blasting floating black-blob targets above a flat blue slab](img/2026-09-24_shooting-the-blob-enemies.jpg)
 
@@ -22,4 +22,4 @@
 - **Generate scenes and prefabs from code (`ValkyrieBuilder`).** Having one *"Build Everything"* command that constructs every scene, material, room, and UI screen from C# scripts let me rebuild all seven hub rooms in a single forty-commit day on 28 October and swap the entire menu stack to UI Toolkit in sixty commits on 4 November without losing a single Inspector reference.
 - **Play your own game from a cold save without debug keys.** My first honest fresh-save playtest killed me in `25` seconds, penalized my campaign front for losing, spawned two clone Anns across the Mess Hall table, and let Ann sprint across the open North Atlantic on foot! Every single player-friendly touch in the prologue (free retries, landing guide rings, double-press End Day) came out of getting humbled by my own build.
 
-**What's next:** continuing the character-by-character dialogue pass (backed by the new `SIGNS_OF_AI_WRITING` scanner so every pilot keeps a sharp, distinct voice), cutting a gameplay trailer, and polishing a playable public demo of the Prologue!
+**What's next:** Cutting a gameplay trailer, and polishing a playable public demo of the Prologue!
