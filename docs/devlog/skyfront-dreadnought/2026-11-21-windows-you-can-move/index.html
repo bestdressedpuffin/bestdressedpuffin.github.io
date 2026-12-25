@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows you can move (Skyfront: Dreadnought devlog) | Best Dressed Puffin</title>
+<meta name="description" content="Skyfront: Dreadnought devlog, 21 November 2026.">
+<meta property="og:title" content="Windows you can move (Skyfront: Dreadnought devlog) | Best Dressed Puffin">
+<meta property="og:description" content="Skyfront: Dreadnought devlog, 21 November 2026.">
+<meta property="og:image" content="https://bestdressedpuffin.com/img/skyfront-dreadnought/2026-11-21_campaign-map-windows.jpg">
+<link rel="alternate" type="application/atom+xml" title="Best Dressed Puffin devlog" href="/feed.xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="site-head">
+  <a class="brand" href="/"><span class="mark" aria-hidden="true">●</span> Best Dressed Puffin</a>
+  <nav><a href="/#games">Games</a><a href="/devlog/">Devlog</a><a href="/#about">About</a></nav>
+</header>
+<main>
+<article class="post"><p class="crumbs"><a href="/games/skyfront-dreadnought/">Skyfront: Dreadnought</a> · devlog</p><time datetime="2026-11-21">21 November 2026</time><h1>Windows you can move</h1><p>Two days ago the game got a front door. Then I went inside and had a proper look round, and every screen had its own colours and its own style of panel. Worse, the panels sat in fixed places on top of the campaign map (the big chart of Europe where you move your fleets), so to read one you had to stop using the map.</p>
+<p>So the whole game has one look now. The design is called <strong>Iron Admiralty</strong>, which means gunmetal plates, brass edges and dark wells where the numbers go. There are six palettes, one for each power, so a German screen can look German without me writing new code for it.</p>
+<p>The bigger change is that nine of the campaign panels are real windows now. You can drag them, pin them, snap them to an edge or fold them up to just the title bar, and the map stays live behind them the whole time. You can have two papers open side by side. I'm a big Hearts of Iron and Total War fan, and HoI4 is the feeling I'm trying to match here, where the map never goes away and the paperwork floats over it.</p>
+<p>A few other things came along with it:</p>
+<ul>
+<li>Tooltips are paper slips. Hold the pointer still for 0.8 seconds and the slip locks in place. Then you can point at the underlined words inside it and open another one, up to three deep. That idea is EU5's and I took it without shame.</li>
+<li>Resources sit in number drums across the top of the screen.</li>
+<li>Alert flags hang under the drums, and clicking one takes you to the job. Any kind of alert can be muted for good.</li>
+</ul>
+<p><strong>The pitfall:</strong> clicks. A click on a panel used to fall straight through it and give orders on the map underneath. Escape had its own version of this. It now closes the panel in front, one at a time, and only pauses the game once there's nothing left to close.</p>
+<p>Also the research board opened right on top of the list on the right hand side, the very first time you opened it, at both of the window sizes I tested. I fixed that. But windows only look for a clear spot the first time they're opened, so I'm fairly sure I haven't seen the last of them sitting on each other.</p>
+<figure><img loading="lazy" alt="The campaign chart with the new panels, the resource drums along the top and a paper slip tooltip" src="/img/skyfront-dreadnought/2026-11-21_campaign-map-windows.jpg" /><figcaption>The campaign chart with the new panels, the resource drums along the top and a paper slip tooltip</figcaption></figure></article><nav class="post-nav"><a href="/devlog/skyfront-dreadnought/2026-11-19-a-front-door/">← A front door</a><a href="/devlog/skyfront-dreadnought/2026-11-23-the-bridge-in-one-piece/">The bridge, in one piece →</a></nav>
+</main>
+<footer class="site-foot">
+  <p><strong>Best Dressed Puffin Games</strong>, an indie studio by dup3.</p>
+  <p><a href="mailto:hello@bestdressedpuffin.com">hello@bestdressedpuffin.com</a> · <a href="https://bsky.app/profile/bestdressedpuffin.bsky.social">Bluesky</a> · <a href="/feed.xml">Devlog feed</a></p>
+</footer>
+</body>
+</html>

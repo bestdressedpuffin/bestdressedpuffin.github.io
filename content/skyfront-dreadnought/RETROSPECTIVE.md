@@ -10,27 +10,39 @@ On 7 August 2026, *Skyfront: Dreadnought* was a `40 x 72` pixel 2D top-down spri
 
 ## How it's going
 
-![How it's going in battle: cel-shaded, oil-painted warships trading broadsides over patchwork European farmland above a physical brass command dock](img/2026-12-15_battle-over-farmland.png)
+![How it's going in battle on 24 December 2026: a fight over farmland, with the bridge dock along the bottom](img/2026-12-24_battle-today.png)
 
-![How it's going on the campaign table: Turn 11 of Spring 1941 on the 152-sector Admiralty chart, with red threat rings, War Support at 80 Resolute, and Cabinet directives under way](img/2026-12-15_campaign-map-turn-11.png)
+![How it's going on the campaign: the chart of Europe on its table in the flagship's cabin](img/2026-12-24_campaign-today.png)
 
-![Designing a superfiring 14-inch dreadnought in the 3D Sky-Dock with live raycast firing arcs, boiler draught, and weight trim](img/2026-12-15_sky-dock-designer.png)
+![How it's going in the Sky-Dock: a dreadnought in the drydock](img/2026-12-24_sky-dock-today.png)
 
-Four months and over two hundred commits later, *Skyfront: Dreadnought* is a two-layer dieselpunk grand-strategy and real-time naval tactics game set in an alternate 1938 where the world's great dreadnought navies took to the sky:
+Four and a half months and two hundred and fifty or so commits later, it's a two-layer strategy game set in a 1938 where the world's navies took to the sky. You run the war on a chart of Europe, and when two fleets meet you can settle it on the chart or fight it yourself in real time.
 
-- **The Strategic Admiralty Chart**: 3,821-vertex Natural Earth coastlines cut into `54` regions and `152` Voronoi sectors styled like a paper-and-ink 1938 Naval Staff map, complete with brass silhouette fleet tokens, ground armies, marine landing parties, a 12-node Research Board, multi-slip Imperial Navy shipyards, aetherite upkeep, three-chapter War Cabinet directives, thirty branching Teleprinter diplomatic cables, historical Royal Navy admirals (Cunningham, Tovey, Somerville, Ramsay, Fraser, Harwood) with wardroom bonds and a permanent Roll of Honour, Staff Estimate battle previews, red threat rings, and full campaign Save/Load.
-- **Real-Time Tactical Battles**: fought across four procedurally generated painterly arenas matched to the contested sector (*Ocean*, *Field*, *City* docking towers, and *Highland* crags), featuring five mission modes, crew morale and flagship rallies, rolling vision-blocking storm fronts, drifting aerial minefields, subsystem critical hits, momentum ramming, world-space oil brushstrokes that don't "shower-door" across your monitor, and a tactile brass bridge dock of engine telegraphs, bat toggles, rotary dials, and flip-up torpedo safety guards.
-- **The 3D Sky-Dock & Steam Multiplayer**: free-placement 3D warship construction where funnel draught, fore/aft trim, three-zone armour thickness, and raycast superstructure firing-arc obstructions carry directly into battle, plus 1v1 and 2-player Co-op versus a `2x`-budget AI over Steam!
+The quickest way to say how far it's come: in August the flagship was a 40 by 72 pixel sprite, and now there are 42 modelled hulls for six navies. In August the strategic map was five markers hovering in the dark, and now it's 152 sectors.
+
+Here's what is in today's build.
+
+- **The campaign.** Europe redrawn from real coastlines, on a plotting table in your flagship's cabin. The panels are windows you can drag about with the map live behind them. A staff estimate tells you how an attack should go before you commit. Divisions need supply roads and come in three kinds, cities need a division to take them, and the turn stops to ask you when the enemy comes for your ground. A German admiral called von Rehden hunts your fleets and learns from his defeats. Your own admirals ask for things, sailors write letters home, and Norway, Sweden and Spain can be won or lost. Chapter 2 has two roads to Berlin, research ends in doctrines you can't take back, and a newspaper called The Daily Signal reports your war to you. Admiral Cunningham teaches all of it in six lessons.
+- **The battles.** Real ships and planes over painted farmland, islands and cities, including London, Paris and Berlin laid out from real coordinates. The ground shows what you built in that sector, the seasons change the fight, and when a Flag Ship falls the battle becomes a chase. You can board a broken enemy, once, at one in five. The bridge is one riveted dock of levers and dials, and there are about 70 new sounds and music that follows the fight. The five missions, Steam 1v1 and co-op were already there.
+- **The Sky-Dock.** You build your own warships in a drydock with a harbour town round it, and the Drawing Office files a blueprint traced from the ship you built.
+
+Some of that needs saying plainly. The big playtests were run by bots. They can count, and they can't tell me what's fun. The admirals' portraits and the music were made with AI tools. And the sound levels were checked by a script and still need a proper listen by ear.
 
 ## What broke along the way
 
 So, SO much, and the git log hides none of it:
 
-- Multiplying a scale constant twice put every brass fleet counter's click box **two units behind the counter**, while a second bug handed your British battlefleet to **France** the moment you flew across the Channel into French airspace (and a third bug in September made newly launched `HMS` ships defect to neighbouring enemy fleets right out of the shipyard!).
-- My first painterly varnish post-process sorted ahead of transparent materials and **erased every cloud, explosion, fog bank, and lake** in tactical combat; two weeks later I wondered why farmland lakes looked like dark craters and realized I had literally dug holes below sea level and painted the dirt blue instead of adding water.
-- Expanding tactical maps by `1.5x` caused once-per-second `100 ms` freezes until fog-of-war grid rebuilds were amortized across multiple frames.
-- Writing a three-second headless `campaign_bot.gd` player immediately caught an eight-entry modulo bug that sent World War II **backwards to Autumn 1938 on Turn 9**, alongside AI empires that marched fleets around menacingly while forgetting to build a single new ship.
+- Multiplying a scale constant twice put every brass fleet counter's click box **two units behind the counter**, while a second bug handed your British battlefleet to **France** the moment you flew across the Channel into French airspace (and a third bug in September made newly launched HMS ships defect to neighbouring enemy fleets right out of the shipyard!).
+- My first painterly varnish post-process sorted ahead of transparent materials and **erased every cloud, explosion, fog bank, and lake** in tactical combat. Two weeks later I wondered why farmland lakes looked like dark craters and realized I had literally dug holes below sea level and painted the dirt blue instead of adding water.
+- Expanding tactical maps by 1.5x caused once-per-second 100 ms freezes until fog-of-war grid rebuilds were spread across multiple frames.
+- A three-second campaign bot immediately caught an eight-entry modulo bug that sent World War II **backwards to Autumn 1938 on Turn 9**, alongside AI empires that marched fleets around menacingly while forgetting to build a single new ship.
+- Ship engines, plane engines and the wind were **completely silent**, probably for as long as they had existed. The loops were set to run from 0 to 0, so the game was faithfully playing nothing.
+- One long help text on the END TURN button opened a popup you could barely see, and it **ate the first click or key press** after the map loaded. Thirteen checks failed at once and the cause was a tooltip.
+- One empty value in the code that asks a ship which navy she belongs to made **every ship in the world British**.
+- Oslo was standing at the North Cape, at the very top of Norway, and nobody had noticed. That includes me.
 
 ## What's next
 
-Right now the warship hulls are still clean stand-in geometry and the audio runs on procedural placeholder cues. My roadmap from here is to keep tuning the campaign by hand, finish building the custom 3D ship and environment assets solo, and then roll out tactical **fleet formations**, a proper **music** score, **supply lines**, and **playable Germany** next, with playable **USA, Russia, Japan, and France** standing as the long-term "some day" end goal!
+A proper campaign played by hand, by me and then by other people, and the tuning that comes out of it. I also need somebody who has never seen the game to try Cunningham's lessons with no help. After that it's tactical **fleet formations** and a **playable Germany**.
+
+Long term, I'd like playable **USA, Russia, Japan and France**, and for the grey theatres round the edge of the chart to open up into a whole world war. That's the "some day" list, and it's a long way off.

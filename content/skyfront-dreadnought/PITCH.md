@@ -14,9 +14,9 @@ Your admirals are alternate-history versions of real Royal Navy officers. They e
 
 ## Where it's at
 
-It's a prototype, and a deep one! The systems are all in, but a lot of the ships and parts are still stand-in shapes, and music and sound are waiting for a proper pass. I started it as a 2D pixel-art game in early August 2026, rebuilt it in 3D, and it's been in git since 21 August. As of its last commit on 19 November 2026 it had 216 commits.
+It's still a prototype, but a much fuller one than it was. The ships are real models now (42 hulls for six navies), the battles have sound and music, and the campaign has supply lines, a tutorial, a rival admiral and its own newspaper. I started it as a 2D pixel-art game in early August 2026, rebuilt it in 3D, and it's been in git since 21 August.
 
-The plan from here is to keep tuning it, finish building the assets myself, then add formations, then music, supply lines and a playable Germany, with the end goal of getting to playable USA, Russia, Japan and France some day.
+What it hasn't had yet is tuning by hand. A lot of systems are in, and most of the big playtests so far were run by bots, which can count but can't tell me what's fun. Also the portraits and the music were made with AI tools. Next is playing it properly, then fleet formations and a playable Germany, with playable USA, Russia, Japan and France as the "some day" goal.
 
 ## The details
 

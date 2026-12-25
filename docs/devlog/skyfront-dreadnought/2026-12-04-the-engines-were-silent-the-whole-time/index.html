@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The engines were silent the whole time (Skyfront: Dreadnought devlog) | Best Dressed Puffin</title>
+<meta name="description" content="Skyfront: Dreadnought devlog, 4 December 2026.">
+<meta property="og:title" content="The engines were silent the whole time (Skyfront: Dreadnought devlog) | Best Dressed Puffin">
+<meta property="og:description" content="Skyfront: Dreadnought devlog, 4 December 2026.">
+<meta property="og:image" content="https://bestdressedpuffin.com/img/skyfront-dreadnought/2026-09-17_loading-screen-airship-battle.jpg">
+<link rel="alternate" type="application/atom+xml" title="Best Dressed Puffin devlog" href="/feed.xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="site-head">
+  <a class="brand" href="/"><span class="mark" aria-hidden="true">●</span> Best Dressed Puffin</a>
+  <nav><a href="/#games">Games</a><a href="/devlog/">Devlog</a><a href="/#about">About</a></nav>
+</header>
+<main>
+<article class="post"><p class="crumbs"><a href="/games/skyfront-dreadnought/">Skyfront: Dreadnought</a> · devlog</p><time datetime="2026-12-04">4 December 2026</time><h1>The engines were silent the whole time</h1><p>Ship engines, plane engines and the wind have been completely silent in this game, probably for as long as they've existed.</p>
+<p>The recordings were in the project. The code was asking for them to be played, and nothing reported an error. What was wrong was the loop. A looping sound has a start point and an end point, and these were set to run from 0 to 0. So the game was faithfully playing nothing, over and over, for every engine in every battle.</p>
+<p>How did I not notice? I don't have a good answer. There were guns and explosions going off, and I suppose a battle with guns in it doesn't feel quiet. But a flying battleship with no engine noise is a strange thing to have missed.</p>
+<p>All this turned up in the middle of what was meant to be the sound pass. There are about 70 new sounds:</p>
+<ul>
+<li>guns in three weights</li>
+<li>shell hits in three strengths</li>
+<li>wrecks, flak and thunder</li>
+<li>engines and wind (audible ones)</li>
+<li>a sound for each lever and switch on the bridge</li>
+</ul>
+<p>The battle music follows the fight now too. There's a piece for getting ready, one for calm, one for battle and one for when you're losing, and then a victory or a defeat piece at the end. I should be plain that the music was made with Suno, which is an AI music tool. I didn't compose it.</p>
+<p>A big fight can have 13 engines and up to 172 sounds going at once, which is a lot more than zero engines. A limiter keeps the total from crackling. The peak I measured was 0.93 of maximum, with no clipping.</p>
+<p>That word "measured" is doing some work. The levels were checked by a script, and a script can tell me nothing is too loud but it can't tell me if it sounds good. It still needs a proper listen with real ears, mine to begin with. Also the boat horn, the barrage launch and the repair noise are still synthesized.</p></article><nav class="post-nav"><a href="/devlog/skyfront-dreadnought/2026-12-02-painting-the-battlefields/">← Painting the battlefields</a><a href="/devlog/skyfront-dreadnought/2026-12-07-london-paris-berlin/">London, Paris, Berlin →</a></nav>
+</main>
+<footer class="site-foot">
+  <p><strong>Best Dressed Puffin Games</strong>, an indie studio by dup3.</p>
+  <p><a href="mailto:hello@bestdressedpuffin.com">hello@bestdressedpuffin.com</a> · <a href="https://bsky.app/profile/bestdressedpuffin.bsky.social">Bluesky</a> · <a href="/feed.xml">Devlog feed</a></p>
+</footer>
+</body>
+</html>

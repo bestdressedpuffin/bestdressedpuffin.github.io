@@ -5,8 +5,7 @@ DEVLOG.md, RETROSPECTIVE.md);
 the pictures they point at live in the press kit, D:/BestDressedPuffin/<game>/
 devlog/img and art (set BDP_KIT to use another kit folder). The result is a
 static site written into ./docs/, which GitHub Pages serves as-is. Every "## <date>: <title>" section of a devlog
-becomes its own post, dated by that heading, so the history is backdated
-honestly from the real commit dates. A missing picture stops the build and
+becomes its own post, dated by that heading. A missing picture stops the build and
 leaves docs/ as it was. To edit with forms and publish, run "Edit site.cmd".
 
     python build.py          # rebuild docs/
@@ -48,6 +47,9 @@ MONTHS = {m: i for i, m in enumerate(
     "January February March April May June July August September October November December".split(), 1)}
 
 
+RETRO_TITLE = "How it started, how it's going"
+
+
 @dataclass
 class Game:
     slug: str           # folder in the kit and URL segment
@@ -55,6 +57,7 @@ class Game:
     hero: str | None    # path inside the kit folder
     gallery: list[str] = field(default_factory=list)
     status: str = "In development"
+    retro_day: date = date(2026, 12, 15)  # the day "How it started, how it's going" was last brought up to date
     tagline: str = ""
     blurb: str = ""
     pitch_html: str = ""
@@ -71,7 +74,8 @@ GAMES = [
         "art/screenshots/2026-11-06_mess-hall.png",
     ]),
     Game("skyfront-dreadnought", "Skyfront: Dreadnought",
-         "art/key_art/2026-09-17_loading-screen-airship-battle.jpg"),
+         "art/key_art/2026-09-17_loading-screen-airship-battle.jpg",
+         retro_day=date(2026, 12, 24)),
     Game("y2k", "Y2K_KILL_VOID.BAT", "art/key_art/2026-12-15_title-card-over-the-lot.png"),
     Game("dwarf-game", "Gandogar (working title)", "art/screenshots/2026-12-15_street-mech-and-grunts.png"),
     Game("armoured-command", "Armoured Command", "devlog/img/2026-11-19_main-menu-mockup.png", status="Prototype"),
@@ -115,6 +119,11 @@ def parse_date(text: str) -> date | None:
         return None
     day = re.search(r"\d{1,2}", text[: m.start()])
     return date(int(m.group(2)), MONTHS[m.group(1)], int(day.group()) if day else 1)
+
+
+def day_label(d: date) -> str:
+    """date(2026, 12, 5) -> '5 December 2026'."""
+    return f"{d.day} {d:%B %Y}"
 
 
 def split_heading(h: str) -> tuple[str, str]:
@@ -247,8 +256,9 @@ def load_posts(game: Game) -> None:
     if r.exists():
         body = r.read_text(encoding="utf-8")
         body = re.sub(r"^# .*\n", "", body, count=1)
-        game.posts.append(Post(game, date(2026, 12, 15), "15 December 2026",
-                               f"How it started, how it's going", strip_notes(body.strip())))
+        # the address keeps the day it was first published, so links to it go on working
+        game.posts.append(Post(game, game.retro_day, day_label(game.retro_day), RETRO_TITLE,
+                               strip_notes(body.strip()), slug=f"2026-12-15-{slugify(RETRO_TITLE)}"))
     pinned = [p.slug for p in game.posts if p.slug]
     seen = set(pinned)
     if len(seen) != len(pinned):

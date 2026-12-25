@@ -195,14 +195,14 @@ def list_posts(slug: str) -> list[dict]:
                               "day": day_of(p["date"]).isoformat()})
     posts.sort(key=lambda p: p["day"], reverse=True)
     if game_file(slug, "RETROSPECTIVE.md").exists():
-        posts.append({"id": "retro", "date": "15 December 2026", "title": "How it started, how it's going"})
+        posts.append({"id": "retro", "date": build.day_label(GAMES[slug].retro_day), "title": build.RETRO_TITLE})
     return posts
 
 
 def get_post(slug: str, post: str) -> dict:
     if post == "retro":
         text, _, version = read(game_file(slug, "RETROSPECTIVE.md"))
-        return {"version": version, "date": "15 December 2026", "title": "How it started, how it's going",
+        return {"version": version, "date": build.day_label(GAMES[slug].retro_day), "title": build.RETRO_TITLE,
                 "body": re.sub(r"^# .*\n", "", text, count=1).strip(), "fixed": True}
     text, _, version = read(game_file(slug, "DEVLOG.md"))
     return {"version": version, **parse_section(split_devlog(text)[1][int(post)])}

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The bridge, in one piece (Skyfront: Dreadnought devlog) | Best Dressed Puffin</title>
+<meta name="description" content="Skyfront: Dreadnought devlog, 23 November 2026.">
+<meta property="og:title" content="The bridge, in one piece (Skyfront: Dreadnought devlog) | Best Dressed Puffin">
+<meta property="og:description" content="Skyfront: Dreadnought devlog, 23 November 2026.">
+<meta property="og:image" content="https://bestdressedpuffin.com/img/skyfront-dreadnought/2026-11-23_bridge-dock.jpg">
+<link rel="alternate" type="application/atom+xml" title="Best Dressed Puffin devlog" href="/feed.xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="site-head">
+  <a class="brand" href="/"><span class="mark" aria-hidden="true">●</span> Best Dressed Puffin</a>
+  <nav><a href="/#games">Games</a><a href="/devlog/">Devlog</a><a href="/#about">About</a></nav>
+</header>
+<main>
+<article class="post"><p class="crumbs"><a href="/games/skyfront-dreadnought/">Skyfront: Dreadnought</a> · devlog</p><time datetime="2026-11-23">23 November 2026</time><h1>The bridge, in one piece</h1><p>Until now, if you selected a ship in a battle, the interface might call her Ship3. That's the engine's own internal name for her and it had been leaking onto the screen. Ships go by their real names now.</p>
+<p>That was the small job. The big one was rebuilding the whole battle interface as a single riveted dock along the bottom of the screen: tactical plot, engagement, telemetry, bridge helm, torpedoes, abilities. The physical controls all stayed. There's still an engine telegraph, a range knob, a bearing lever and firing keys under their guards. I want this game worked with real levers, dials and switches and not flat buttons, but they still have to read clearly, and getting both is most of the work.</p>
+<p>If you select several ships, each one gets a tab.</p>
+<p>There's also a new window called the Gunnery Solution. It shows your chance to hit, how much the range and the crew are taking off it, how many guns bear on the target and what's in the way. The guns fire using the very same sums the window reads from, so the window can't fib to you.</p>
+<p>While I was in there I deleted 52 old pieces of interface. Most of them were already hidden, and the game was still dutifully updating every one of them for nobody.</p>
+<p>Two things went wrong. The first was simple: clicking an enemy ship to have a look at her used to change what you had selected and what your ships were doing. A click on an enemy only looks now.</p>
+<p>The second one was sneakier. I have an automatic check that opens the Gunnery Solution on one ship after another and reads the figures back, and it kept failing three readings at random. Was the window wrong? No. The game was fine the whole time. The window works its sum out every 0.2 seconds. The check waited 20 frames and then looked. When the game runs with no screen attached, 20 frames go by faster than 0.2 seconds, so the check was reading the previous ship's figures and blaming the new ship for them.</p>
+<p>The window now says when it has refreshed, and the check waits to be told.</p>
+<figure><img loading="lazy" alt="The new dock: tactical plot, range knob, ship telemetry, engine telegraph and the ability keys" src="/img/skyfront-dreadnought/2026-11-23_bridge-dock.jpg" /><figcaption>The new dock: tactical plot, range knob, ship telemetry, engine telegraph and the ability keys</figcaption></figure></article><nav class="post-nav"><a href="/devlog/skyfront-dreadnought/2026-11-21-windows-you-can-move/">← Windows you can move</a><a href="/devlog/skyfront-dreadnought/2026-11-25-eleven-things-i-broke-on-purpose/">Eleven things I broke on purpose →</a></nav>
+</main>
+<footer class="site-foot">
+  <p><strong>Best Dressed Puffin Games</strong>, an indie studio by dup3.</p>
+  <p><a href="mailto:hello@bestdressedpuffin.com">hello@bestdressedpuffin.com</a> · <a href="https://bsky.app/profile/bestdressedpuffin.bsky.social">Bluesky</a> · <a href="/feed.xml">Devlog feed</a></p>
+</footer>
+</body>
+</html>
