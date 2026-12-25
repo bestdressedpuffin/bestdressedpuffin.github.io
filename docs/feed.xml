@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom"><title>Best Dressed Puffin devlog</title>
 <link href="https://bestdressedpuffin.com/"/><link rel="self" href="https://bestdressedpuffin.com/feed.xml"/><id>https://bestdressedpuffin.com/</id>
-<updated>2026-12-25T04:53:47+00:00</updated><author><name>dup3</name></author><entry><title>Skyfront: Dreadnought: A different war each time</title><link href="https://bestdressedpuffin.com/devlog/skyfront-dreadnought/2026-12-24-a-different-war-each-time/"/>
+<updated>2026-12-25T05:23:58+00:00</updated><author><name>dup3</name></author><entry><title>Skyfront: Valkyrie: Merry Christmas!</title><link href="https://bestdressedpuffin.com/devlog/skyfront-valkyrie/2026-12-25-merry-christmas/"/>
+<id>https://bestdressedpuffin.com/devlog/skyfront-valkyrie/2026-12-25-merry-christmas/</id><updated>2026-12-25T12:00:00Z</updated>
+<summary>Skyfront: Valkyrie devlog, 25 December 2026</summary></entry><entry><title>Skyfront: Dreadnought: A different war each time</title><link href="https://bestdressedpuffin.com/devlog/skyfront-dreadnought/2026-12-24-a-different-war-each-time/"/>
 <id>https://bestdressedpuffin.com/devlog/skyfront-dreadnought/2026-12-24-a-different-war-each-time/</id><updated>2026-12-24T12:00:00Z</updated>
 <summary>Skyfront: Dreadnought devlog, 24 December 2026</summary></entry><entry><title>Skyfront: Dreadnought: How it started, how it&#x27;s going</title><link href="https://bestdressedpuffin.com/devlog/skyfront-dreadnought/2026-12-15-how-it-started-how-it-s-going/"/>
 <id>https://bestdressedpuffin.com/devlog/skyfront-dreadnought/2026-12-15-how-it-started-how-it-s-going/</id><updated>2026-12-24T12:00:00Z</updated>
@@ -59,6 +61,4 @@
 <id>https://bestdressedpuffin.com/devlog/dwarf-game/2026-12-08-rooms-a-map-and-things-worth-picking-up/</id><updated>2026-12-08T12:00:00Z</updated>
 <summary>Gandogar (working title) devlog, 8 December 2026</summary></entry><entry><title>Skyfront: Dreadnought: London, Paris, Berlin</title><link href="https://bestdressedpuffin.com/devlog/skyfront-dreadnought/2026-12-07-london-paris-berlin/"/>
 <id>https://bestdressedpuffin.com/devlog/skyfront-dreadnought/2026-12-07-london-paris-berlin/</id><updated>2026-12-07T12:00:00Z</updated>
-<summary>Skyfront: Dreadnought devlog, 7 December 2026</summary></entry><entry><title>Gandogar (working title): A dwarf, a mech and a grudge</title><link href="https://bestdressedpuffin.com/devlog/dwarf-game/2026-12-07-a-dwarf-a-mech-and-a-grudge/"/>
-<id>https://bestdressedpuffin.com/devlog/dwarf-game/2026-12-07-a-dwarf-a-mech-and-a-grudge/</id><updated>2026-12-07T12:00:00Z</updated>
-<summary>Gandogar (working title) devlog, 7 December 2026</summary></entry></feed>
+<summary>Skyfront: Dreadnought devlog, 7 December 2026</summary></entry></feed>

@@ -445,3 +445,13 @@ You choose who flies and who is on her wing, and the rest of the squadron stays 
 It has been played from start to finish by a test script, not yet by a person, so the difficulty is a guess. That's next.
 
 ![The bunker mission, from the mountain to the bottom of it](img/2026-12-23_bunker-mission.jpg)
+
+## 25 December 2026: Merry Christmas!
+
+Merry Christmas, everybody!
+
+No patch notes today. Just Ann, who has found a Santa hat and is not taking the goggles off for it.
+
+Thank you for reading along while I build these games. Have a lovely day, eat too much, and be nice to whoever's doing the washing up.
+
+![Ann, very excited about Christmas](img/2026-12-25_ann-christmas.jpg)
