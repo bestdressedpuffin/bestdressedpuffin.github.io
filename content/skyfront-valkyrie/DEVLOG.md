@@ -304,3 +304,145 @@ While cleaning house, I knocked out three nasty release-hygiene traps before the
 ![Testing proper seated animations on Ann in four views so we could finally stop sinking standing models' shins through the Mess Hall floor!](img/2026-11-01_ann-seated-poses.jpg)
 
 ![Sharing a hot meal in the Mess Hall with Victoria, Stella, and Rei actually seated at the table](img/2026-12-15_mess-hall-meal-stella.png)
+
+## 19 December 2026: Hearing people over a gunfight
+
+The pilots now shout, grunt and complain while they fight: about a third of light swings, most heavy ones, near misses, low health, a good streak. Wingmates chip in over the radio, and enemy Valkyries taunt you from under their own health bar. The clips are generated voices, cast one by one.
+
+**The problem:** you couldn't hear any of it. On a busy deck the voices sat well underneath the guns and explosions. Turning the voices up only made everything loud.
+
+**What fixed it:** the game now listens to its own mix. When a deck gets busy all the effects come down together, and they dip a little further whenever somebody speaks. In the test fight on the Bismarck, 51 of 170 seconds used to hit maximum volume. Now none of them do, and nearly every line can be heard.
+
+**The pitfall:** all of this runs at master volume, so my first version quietly fought the volume slider in the pause menu.
+
+## 20 December 2026: Dodging out of anything
+
+This one is all about not feeling stuck. You can now dash out of a swing once it has connected, pick your combo back up after the dodge, bounce off an enemy's head to get your double jump back, and chase somebody you just launched into the air.
+
+The rule that keeps it fair: **you only get to cancel if you hit.** Swing at empty air and you have to live with it.
+
+On the defensive side there's a **Guard Counter** (block, then answer with a heavy), a stance bar you can break, and floor sweeps you can jump over. An arrow at the edge of the screen warns you about an attack starting behind the camera, because being hit by something you couldn't possibly see is not difficulty.
+
+**The pitfall:** a flying deck bobs. For a frame or two at a time the game believed Ann was airborne and swapped her ground combo for her air one. She now has to be off the deck for a quarter of a second before it counts.
+
+## 21 December 2026: Four ways to fight
+
+Until today every pilot fought with Ann's sword moves. That was fine with one pilot, and got sillier with each one I added.
+
+Moves now live in data files, one per weapon type: **claymore, twin blades, spear and heavy**. Each has its own light and heavy strings, launchers and finishers. Mossy is the first to benefit. She has twin daggers now, and after a hit she can flip backwards and leave a bomb where she was standing.
+
+**Why data files?** I can tune a swing without touching code, and a new pilot only has to say what she is holding.
+
+**The pitfall:** the joins. One swing has to end roughly where the next one starts, or the arm teleports. I measured the jump at every hand-off, and the worst were three quarters of a metre. Most are now under 35 cm. Two are still around half a metre, and I know exactly which two.
+
+![The first combat bodies with weapons of their own](img/2026-12-21_combat-archetypes.jpg)
+
+## 22 December 2026: A Bismarck of her own
+
+Until now the Bismarck was wearing HMS Hood's model. Today she got her own, built from the real ship's measurements, with a large golden eagle on the bow because subtlety is for smaller navies.
+
+The plates, rivets and deck planks aren't painted textures. The shader draws them from measurements in metres, so the deck is as sharp under your boots as it is from the air.
+
+**HMS Valkyrie's Rest** and the enemy carrier **Kaiserin** followed the same day. The Rest keeps her carved hull and gets a new deck, island and gun galleries. The Kaiserin is new from the keel up.
+
+**The pitfall:** my first Bismarck deck looked perfect, and everybody fell straight through it. The surface was facing down. You could see it from both sides but only stand on it from underneath.
+
+![The Bismarck's golden eagle prow](img/2026-12-22_bismarck-golden-eagle.jpg)
+
+![Valkyrie's Rest and the Kaiserin](img/2026-12-22_new-carriers.jpg)
+
+## 22 December 2026: Setting a valley on fire
+
+The dragon mission used to borrow the Alps map. Fafnir now has a night of his own: a mountain village, half of it burning, with a ruined church in the middle where you finally bring him down.
+
+The difficult part was light. Hundreds of fires should light the whole valley, and hundreds of real lights would melt your graphics card. So the valley has one painted map of where the fires are, and the ground, the houses, the trees and the dragon all read their glow from it.
+
+**The pitfall:** the forest. Its first version was a 347 MB file. Packing each point of each tree into 20 bytes instead of 48 brought that down to 143 MB.
+
+Fafnir himself moves more like an animal now, and he has lost the purple glow that made him look like a wizard's pet.
+
+![The burning valley](img/2026-12-22_burning-valley.jpg)
+
+![Fafnir, before and after](img/2026-12-22_fafnir-before-after.jpg)
+
+## 22 December 2026: Three castles, one Heinkel, and explosions made of ink
+
+*Operation Edelweiss* had three identical box forts. It now has three castles you can tell apart: **Adlerhorst** with its cable car, **Eisentor** the ironworks, and **Wolfsklaue** with its claws. The courtyards kept their size, so the fights in them play as before.
+
+Explosions changed too. A normal game explosion fades out by going see-through. These get eaten away in holes, like ink flaking off a page, and it makes a surprising difference to how drawn they look. Attack warnings are easier to read as well: yellow and dotted means deflect it, red with arrows means get out.
+
+The enemy's stand-in bomber is now a proper **He 111**, glazed nose and all.
+
+**The pitfall:** the sword slash kept vanishing. One point in it was working out a fractional power of a tiny negative number, which isn't a number at all, and one bad point hides the whole mesh.
+
+![The Alps, before and after](img/2026-12-22_alps-before-after.jpg)
+
+![Drawn explosions, before and after](img/2026-12-22_drawn-effects.jpg)
+
+![The He 111](img/2026-12-22_he111-bomber.jpg)
+
+## 23 December 2026: Playing my own game, with a notepad
+
+I sat down and played it, and wrote down everything that annoyed me. It was a long list. Today's share of it:
+
+- **The menus stopped listening after a mission.** Mouse and pad both dead, though you could still walk between rooms. Unity's menus listen to whichever input system woke up last, and the mission's one was taking that job to its grave.
+- **Feet slid across the deck.** Running was 14 metres a second, which no pair of legs can match. It's 9.5 now, and a planted foot stays put until it lifts. The full sprint still slides, so her jets light up instead.
+- **Attacks dragged you forward.** Swing on the spot and you stay on the spot. Dash first if you want the lunge.
+- **Shields were worn like handbags.** They're held in front now, and they stop bullets far better than a bare blade does.
+- **Soldiers fell overboard and lived.** They don't any more.
+
+Rei's bow can be drawn and held, and her big shot sends a raven down the whole length of the deck.
+
+![Rei's raven, her bow, Cerby's shield, and Tanya with an ammunition counter at last](img/2026-12-23_deck-feel.jpg)
+
+## 23 December 2026: Jetpacks without propellers
+
+Thirteen pilots can fly missions now, and eleven of them wear a jetpack made from my own drawings, each based on her plane. None have propellers. I had to be firm about that.
+
+The exhaust, the vapour trails and the wing guns all come from the right places on each pack, and Rei's wings fold when she lands. Ann keeps her old harness because I haven't drawn hers yet.
+
+Twelve melee weapons got painted as well. They'd been flat colours, which looked odd next to a fully painted character.
+
+**The pitfall:** the pack models and the weapon paint both came through an AI model tool, and it has opinions. One cavalry sabre came back with its entire blade painted red. I had to find the steel again from the unpainted version and turn only that part back to grey.
+
+![The jetpacks](img/2026-12-23_jetpacks.jpg)
+
+![The painted weapons](img/2026-12-23_painted-weapons.jpg)
+
+## 23 December 2026: Fair warning
+
+Boss fights had a problem I'd stopped noticing: enemy Valkyries just hit you. There was a wind-up, but nothing told you *now*.
+
+Every swing has three beats now: she draws back, she hangs there, she snaps. A star flashes on the point of her weapon a little over a quarter of a second before the blow lands. I counted 26 swings over two test fights and every one of them was warned.
+
+**The pitfall:** while testing the flash I found that enemy Valkyries had been turning solid white whenever they glowed or got hit. It was an old bug, hiding behind a lot of sparks.
+
+There's also a new look in the pause menu for anyone who doesn't love heavy ink lines: **ANIME**, with softer shading and no outlines.
+
+![The warning star on a rival's weapon](img/2026-12-23_rival-warning.jpg)
+
+![Painted Cel, Anime and Crisp Cel](img/2026-12-23_graphics-styles.jpg)
+
+## 23 December 2026: Tidying up a dragon
+
+Fafnir's hide has German crosses painted on its armour plates, and up close they were a mess: doubled, skewed, some torn in half by the edge of a plate.
+
+There are nine. Each one was lifted off, the plate underneath filled in with its own grey, and a single clean cross laid back on top with the scratches and rust still over it. The grime was the good part, so the grime stayed.
+
+He also used to die with his head through the floor. His neck now turns until his jaw is resting on the ground, and the victory screen waits until everybody has finished talking.
+
+![Fafnir's crosses and his resting head, before and after](img/2026-12-23_fafnir-crosses.jpg)
+
+## 23 December 2026: The bunker in the mountain
+
+A new mission, and the biggest one so far. Break a blockade, silence two gun towers, land in front of a cathedral that somebody has built into a mountain, and keep the guards off Angus while he opens the door. Angus has an enormous claymore on his back. He does not use it. Somebody asks.
+
+Behind the door it starts as an ordinary bunker. It doesn't stay one.
+
+You choose who flies and who is on her wing, and the rest of the squadron stays outside, telling you over the radio how badly it's going.
+
+**The pitfall:** in the first version the enemy kept bombing our carrier while you were stuck on the ground protecting Angus. In a test where nobody went back up to help, she sank in about half a minute. Two places to be at once isn't tension, it's just unfair. The raids now stop when the fight at the door begins.
+
+It has been played from start to finish by a test script, not yet by a person, so the difficulty is a guess. That's next.
+
+![The bunker mission, from the mountain to the bottom of it](img/2026-12-23_bunker-mission.jpg)

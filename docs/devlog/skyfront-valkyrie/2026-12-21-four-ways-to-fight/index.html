@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four ways to fight (Skyfront: Valkyrie devlog) | Best Dressed Puffin</title>
+<meta name="description" content="Skyfront: Valkyrie devlog, 21 December 2026.">
+<meta property="og:title" content="Four ways to fight (Skyfront: Valkyrie devlog) | Best Dressed Puffin">
+<meta property="og:description" content="Skyfront: Valkyrie devlog, 21 December 2026.">
+<meta property="og:image" content="https://bestdressedpuffin.com/img/skyfront-valkyrie/2026-12-21_combat-archetypes.jpg">
+<link rel="alternate" type="application/atom+xml" title="Best Dressed Puffin devlog" href="/feed.xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="site-head">
+  <a class="brand" href="/"><span class="mark" aria-hidden="true">●</span> Best Dressed Puffin</a>
+  <nav><a href="/#games">Games</a><a href="/devlog/">Devlog</a><a href="/#about">About</a></nav>
+</header>
+<main>
+<article class="post"><p class="crumbs"><a href="/games/skyfront-valkyrie/">Skyfront: Valkyrie</a> · devlog</p><time datetime="2026-12-21">21 December 2026</time><h1>Four ways to fight</h1><p>Until today every pilot fought with Ann's sword moves. That was fine with one pilot, and got sillier with each one I added.</p>
+<p>Moves now live in data files, one per weapon type: <strong>claymore, twin blades, spear and heavy</strong>. Each has its own light and heavy strings, launchers and finishers. Mossy is the first to benefit. She has twin daggers now, and after a hit she can flip backwards and leave a bomb where she was standing.</p>
+<p><strong>Why data files?</strong> I can tune a swing without touching code, and a new pilot only has to say what she is holding.</p>
+<p><strong>The pitfall:</strong> the joins. One swing has to end roughly where the next one starts, or the arm teleports. I measured the jump at every hand-off, and the worst were three quarters of a metre. Most are now under 35 cm. Two are still around half a metre, and I know exactly which two.</p>
+<figure><img loading="lazy" alt="The first combat bodies with weapons of their own" src="/img/skyfront-valkyrie/2026-12-21_combat-archetypes.jpg" /><figcaption>The first combat bodies with weapons of their own</figcaption></figure></article><nav class="post-nav"><a href="/devlog/skyfront-valkyrie/2026-12-20-dodging-out-of-anything/">← Dodging out of anything</a><a href="/devlog/skyfront-valkyrie/2026-12-22-a-bismarck-of-her-own/">A Bismarck of her own →</a></nav>
+</main>
+<footer class="site-foot">
+  <p><strong>Best Dressed Puffin Games</strong>, an indie studio by dup3.</p>
+  <p><a href="mailto:hello@bestdressedpuffin.com">hello@bestdressedpuffin.com</a> · <a href="https://bsky.app/profile/bestdressedpuffin.bsky.social">Bluesky</a> · <a href="/feed.xml">Devlog feed</a></p>
+</footer>
+</body>
+</html>
