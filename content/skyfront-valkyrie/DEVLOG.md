@@ -299,7 +299,7 @@ Managing tech debt... one month at a time as I build it... one month at a time.�
 
 Let's start with the funniest shortcut in the whole project: **how characters "sat" on benches**. Remember that 25 October playtest screenshot of the Mess Hall? For an entire month, nobody in the hub actually had a seated animation! Whenever a scene called for pilots to sit at a mess table or on a bed, my room builder literally **sank their standing 3D models halfway through the floorboards so their shins disappeared under the bench** and hoped the table hid their knees! Which it did. That is until the rooms all were updated. Today I integrated the Quaternius Universal Animation Library (`UAL`) alongside custom seated and sword poses, giving the cast **five distinct hub idle and true seated animations** so pilots shift their weight, cross their arms, and actually bend their knees on benches like human beings!
 
-There's still quirks to work out there but 
+There's still quirks to work out there.
 
 While cleaning house, I knocked out three nasty release-hygiene traps before they could ever bite a demo player:
 
@@ -316,7 +316,7 @@ The pilots now shout, grunt and complain while they fight: about a third of ligh
 
 **The problem:** you couldn't hear any of it anyway. On a busy deck the voices sat well underneath the guns and explosions. Turning the voices up only made everything loud.
 
-**What fixed it:** the game now listens to its own mix. When a deck gets busy all the effects come down together, and they dip a little further whenever somebody speaks. In the test fight on the Bismarck, it used to hit maximum volume. Now none of them do, and nearly every line can be heard.
+**What fixed it:** the game now listens to its own mix. When a deck gets busy all the effects come down together, and they dip a little further whenever somebody speaks. In the test fight on the Bismarck, it used to hit maximum volume. Now it doesn't, and nearly every line can be heard.
 
 **The pitfall:** all of this runs at master volume, so my first version quietly fought the volume slider in the pause menu.
 
@@ -374,7 +374,7 @@ This is something I had to learn and thankfully AI is pretty good at researching
 
 Fafnir himself moves more like an animal now, and he has lost the purple glow that made him look less scary. Also the movements are so coooool.  This is one of those moments where I played this mission and looked up at the moon, strategically placed behind the cathedral, and The Rest flew in front casting a shadow over this dragon who now has a proper walking animation...AND THE FIRE.  Man it was cool seeing my vision and work all come together like that... Especially when you see what V1 of the town and church looked like. 
 
-I got some packs in a Humble Bundle for Unity and they have been extrememely helpful to adding more than just basic squares to my building block repertoire. I'd recommend keeping an eye out on those if you're a newbie starting out or just one guy who doesn't have the skills to sculpt everything by hand yet.
+I got some packs in a Humble Bundle for Unity and they have been extremely helpful to adding more than just basic squares to my building block repertoire. I'd recommend keeping an eye out on those if you're a newbie starting out or just one guy who doesn't have the skills to sculpt everything by hand yet.
 
 ![The burning valley](img/2026-12-22_burning-valley.jpg)
 
@@ -386,7 +386,7 @@ I got some packs in a Humble Bundle for Unity and they have been extrememely hel
 
 Explosions changed too. A normal game explosion fades out by going see-through. These get eaten away in holes, like ink flaking off a page, and it makes a surprising difference to how drawn they look. Attack warnings are easier to read as well: yellow and dotted means deflect it, red with arrows means get out.
 
-The enemy's stand-in bomber is now a proper **He 111**, glazed nose and all.  This was an interesting test with a different workflow, leaning on Claude to throw together a mesh and have me clean it up. It seemed fine, for something like this it's much better than trying to fight Tripo or getting frustrated with you're 5th try at making Blender give you the wing shape you want and forgetting too late that you didn't actually mirror that one edit, you've moved too far on from it and only when you look at it later you find out the base model is quite skewed from one perspective... hypothetically speaking... 
+The enemy's stand-in bomber is now a proper **He 111**, glazed nose and all.  This was an interesting test with a different workflow, leaning on Claude to throw together a mesh and have me clean it up. It seemed fine, for something like this it's much better than trying to fight Tripo or getting frustrated with your 5th try at making Blender give you the wing shape you want and forgetting too late that you didn't actually mirror that one edit, you've moved too far on from it and only when you look at it later you find out the base model is quite skewed from one perspective... hypothetically speaking... 
 
 **The pitfall:** the sword slash kept vanishing. One point in it was working out a fractional power of a tiny negative number, which isn't a number at all, and one bad point hides the whole mesh.
 
@@ -399,11 +399,11 @@ The enemy's stand-in bomber is now a proper **He 111**, glazed nose and all.  T
 ## 23 December 2026: Playing my game, with a notepad
 <!-- address: 2026-12-23-playing-my-own-game-with-a-notepad -->
 
-A practice I don't think I talked about but is very important to say is actually playing your game. It's so helpful to check in on things, see if anything unintentional shifted, try to find ne bugs and make sure you bring a notepad! I sat down and played this session after adding a lot of features and testing them one at a time so this was my first through test in a while. SoI started the game and wrote down everything that annoyed me. It was a long list. Today's share of it:
+A practice I don't think I talked about but is very important to say is actually playing your game. It's so helpful to check in on things, see if anything unintentional shifted, try to find new bugs and make sure you bring a notepad! I sat down and played this session after adding a lot of features and testing them one at a time so this was my first thorough test in a while. So I started the game and wrote down everything that annoyed me. It was a long list. Today's share of it:
 
 - **The menus stopped listening after a mission.** Mouse and pad both dead, though you could still walk between rooms. Unity's menus listen to whichever input system woke up last, and the mission's one input system had a stranglehold on it stopping the menu from working.
 - **Feet slid across the deck.** Running was 14 metres a second, which did not match the actual running along the deck. It's 9.5 now, and a planted foot stays put until it lifts. The full sprint still slides, so her jets light up instead.
-- **Attacks dragged you forward.** This was intentional design decision in the begging but after playing it a bit recently...it's just not feeling right. So now it's swing on the spot and you stay on the spot. Dash first yourself if you want the lunge.
+- **Attacks dragged you forward.** This was an intentional design decision in the beginning but after playing it a bit recently...it's just not feeling right. So now it's swing on the spot and you stay on the spot. Dash first yourself if you want the lunge.
 - **Shields were worn like handbags.** They're held in front now, and they stop bullets far better than a bare blade does...makes sense right?
 - **Soldiers fell overboard and lived.** They don't any more...now they drown. Good.
 
@@ -468,7 +468,7 @@ You choose who flies and who is on her wing, and the rest of the squadron stays 
 
 Merry Christmas, everybody!
 
-No patch notes today. Just Ann, who feeling festive.
+No patch notes today. Just Ann, who's feeling festive.
 
 Thank you for reading along while I build these games. Have a lovely day, eat too much, and relax.
 
