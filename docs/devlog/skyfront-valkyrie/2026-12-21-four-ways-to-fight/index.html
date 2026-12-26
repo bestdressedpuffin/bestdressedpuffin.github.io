@@ -18,9 +18,12 @@
 </header>
 <main>
 <article class="post"><p class="crumbs"><a href="/games/skyfront-valkyrie/">Skyfront: Valkyrie</a> · devlog</p><time datetime="2026-12-21">21 December 2026</time><h1>Four ways to fight</h1><p>Until today every pilot fought with Ann's sword moves. That was fine with one pilot, and got sillier with each one I added.</p>
-<p>Moves now live in data files, one per weapon type: <strong>claymore, twin blades, spear and heavy</strong>. Each has its own light and heavy strings, launchers and finishers. Mossy is the first to benefit. She has twin daggers now, and after a hit she can flip backwards and leave a bomb where she was standing.</p>
-<p><strong>Why data files?</strong> I can tune a swing without touching code, and a new pilot only has to say what she is holding.</p>
+<p>Moves now live in data files, one per weapon type: <strong>claymore, twin blades, spear and heavy</strong>... Also shield but it's just claymore with a better block kinda... Each has its own light and heavy strings, launchers and finishers. Mossy is the first to benefit. She has twin daggers now, and after a hit she can flip backwards and leave a bomb where she was standing.</p>
+<p><strong>Why data files?</strong> I can tune a swing without touching code, and a new pilot only has to say what she is holding.  I also suck at animation and while I have an animation pack or two this is just so much better to work with and looks good for now.  I have a todo to go back and actually animate it when I am more competent. </p>
 <p><strong>The pitfall:</strong> the joins. One swing has to end roughly where the next one starts, or the arm teleports. I measured the jump at every hand-off, and the worst were three quarters of a metre. Most are now under 35 cm. Two are still around half a metre, and I know exactly which two.</p>
+<p>And this is one of those hard things in game dev that you don't really think about until you're in it... just how many elements and little things go into making the FEEL of a game, every piece changes so much. Even a half second in a swing, locking into an animation you cant pivot from, sounds it makes when the weapon swings, sound it makes when it hits, sounds the npcs make when they get hit... how much damage.... The list goes on.  </p>
+<p>Rule one of game design... Always have a notebook handy. </p>
+<p>Rule two... keep playing your game. </p>
 <figure><img loading="lazy" alt="The first combat bodies with weapons of their own" src="/img/skyfront-valkyrie/2026-12-21_combat-archetypes.jpg" /><figcaption>The first combat bodies with weapons of their own</figcaption></figure></article><nav class="post-nav"><a href="/devlog/skyfront-valkyrie/2026-12-20-dodging-out-of-anything/">← Dodging out of anything</a><a href="/devlog/skyfront-valkyrie/2026-12-22-a-bismarck-of-her-own/">A Bismarck of her own →</a></nav>
 </main>
 <footer class="site-foot">

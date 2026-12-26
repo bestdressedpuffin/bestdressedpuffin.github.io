@@ -279,9 +279,11 @@ To keep myself disciplined across more than a dozen screens (Main Menu, War Room
 
 With the clean paper-dossier UI in place, two brand-new shipboard systems moved into HMS *Valkyrie's Rest* across 9 and 10 November, turning Dot and Chief Bosun Angus from flavour NPCs into core parts of your daily command loop!
 
-First is **Dot's Wireless** in the War Room (`COMMS / wireless`). Each morning, Dot pulls enemy fleet traffic, weather reports, and faint **distress calls** out of the static. Choosing how to answer and who to scramble on wireless intercepts isn't just flavour text: tracking down those emergency signals is now how you rescue and recruit two fan-favourite pilots into the wing, **Sasha** and **Dixie**!
+First is **Dot's Wireless** in the War Room (`COMMS / wireless`). Each morning, Dot pulls enemy fleet traffic, weather reports, and faint **distress calls** out of the static. Choosing how to answer and who to scramble on wireless intercepts isn't just flavour text: tracking down those emergency signals is now how you rescue and recruit two fan-favourite  pilots (or they might be if I had fans) into the wing, **Sasha** and **Dixie**!
 
 Second is **Angus's Yard** off the Bosun's Locker (`THE YARD | repairs, work orders, salvage`). Earlier in October, if *Valkyrie's Rest* took rocket hits during a fleet battle, hull repairs just invisibly subtracted Aetherite between missions. Boring! Now battle damage comes home with you to Angus's clipboard: you spend salvaged **PARTS** to patch damaged carrier systems, commission shipboard **Work Orders** (from armoured belt plating and extra flak gun tubs up to a better galley, proper hot baths, a deck garden, or a pigeon loft!), and crack open **salvage crates** fished out of combat zones.
+
+Angus is awesome, he's got that Armstrong vibe but smashed together with Braum and made him Scottish. He's a delight. 
 
 Right next door, I rebuilt the **Armoury & Gear Locker** in UI Toolkit with staged `COMMIT` fitting (so you can preview stat changes before spending resources), a shared squadron **`GearPool`** of flight and kit modules (*Quiet Rotors*, *Cloud-Cutter Fairing*, *Admiral's Lucky Compass*, *Bottomless Thermos*), and **`13` named `OldWounds`** (*Cracked Ribs*, *Ringing Ears*, *Gun-Shy*, *Stiff Shoulder*, *Survivor's Guilt*) that pilots pick up when shot down instead of generic `-10%` debuffs, treated over in Dr Keane's Med Bay. Finally, the hub got its **first proper audio pass**: `39` custom SFX cues (boosted `2.6x` on UI paper/stamp clicks so buttons feel crisp) layered over subtle room ambience beds so the Bridge hums with wind and engines while the Mess Hall clinks with cutlery.
 
@@ -291,14 +293,18 @@ Right next door, I rebuilt the **Armoury & Gear Locker** in UI Toolkit with stag
 
 ## 19–20 November 2026: Tidying up
 
-Not every session can be a forty- or sixty-commit fireworks show; 19 and 20 November were about paying down all the funny shortcuts left behind during the October sprint!
+Not every session can be a forty- or sixty-commit fireworks show (which mostly happens when I forget to commit for weeks); 19 and 20 November were about paying down all the funny shortcuts left behind during the October sprint!
 
-Let's start with the funniest shortcut in the whole project: **how characters "sat" on benches**. Remember that 25 October playtest screenshot of the Mess Hall? For an entire month, nobody in the hub actually had a seated animation! Whenever a scene called for pilots to sit at a mess table or on a bed, my room builder literally **sank their standing 3D models halfway through the floorboards so their shins disappeared under the bench** and hoped the table hid their knees! Spoiler: the table did *not* hide their knees. Today I integrated the Quaternius Universal Animation Library (`UAL`) alongside custom seated and sword poses, giving the cast **five distinct hub idle and true seated animations** so pilots shift their weight, cross their arms, and actually bend their knees on benches like human beings!
+Managing tech debt... one month at a time as I build it... one month at a time. 
+
+Let's start with the funniest shortcut in the whole project: **how characters "sat" on benches**. Remember that 25 October playtest screenshot of the Mess Hall? For an entire month, nobody in the hub actually had a seated animation! Whenever a scene called for pilots to sit at a mess table or on a bed, my room builder literally **sank their standing 3D models halfway through the floorboards so their shins disappeared under the bench** and hoped the table hid their knees! Which it did. That is until the rooms all were updated. Today I integrated the Quaternius Universal Animation Library (`UAL`) alongside custom seated and sword poses, giving the cast **five distinct hub idle and true seated animations** so pilots shift their weight, cross their arms, and actually bend their knees on benches like human beings!
+
+There's still quirks to work out there but 
 
 While cleaning house, I knocked out three nasty release-hygiene traps before they could ever bite a demo player:
 
 - **The European comma save-file bug**: `SaveSlots` was formatting floats without `CultureInfo.InvariantCulture`, meaning a Windows PC set to French or German locale wrote `1,5` instead of `1.5` and choked on reload! Fixed that, and decoupled player audio/display **Settings** from campaign slot wipes so starting a fresh save doesn't reset your volume sliders.
-- **Evicting debug keys from release builds**: twenty-four `Experimental` editor test scripts got wrapped cleanly inside `#if UNITY_EDITOR`, and I deleted leftover `F9` / `F10` debug roster overlays that had no business shipping to players.
+- **Evicting debug keys from release builds**: twenty-four `Experimental` editor test scripts got wrapped cleanly inside `#if UNITY_EDITOR`, and I deleted leftover `F9` / `F10` debug roster overlays. You only have so many keys on a key board to use as hotkeys...
 
 ![Testing proper seated animations on Ann in four views so we could finally stop sinking standing models' shins through the Mess Hall floor!](img/2026-11-01_ann-seated-poses.jpg)
 
@@ -306,11 +312,11 @@ While cleaning house, I knocked out three nasty release-hygiene traps before the
 
 ## 19 December 2026: Hearing people over a gunfight
 
-The pilots now shout, grunt and complain while they fight: about a third of light swings, most heavy ones, near misses, low health, a good streak. Wingmates chip in over the radio, and enemy Valkyries taunt you from under their own health bar. The clips are generated voices, cast one by one.
+The pilots now shout, grunt and complain while they fight: about a third of light swings, most heavy ones, near misses, low health, a good streak. Wingmates chip in over the radio, and enemy Valkyries taunt you from under their own health bar. The clips are generated voices, cast one by one using ElevenLabs. A pretty good service but absolutely no replacement for real live VAs, some day I dream of being able to recruit actual VAs to give life to these characters. I'm not really happy with any of them but reading exposition dialogue during a mission is so hard...
 
-**The problem:** you couldn't hear any of it. On a busy deck the voices sat well underneath the guns and explosions. Turning the voices up only made everything loud.
+**The problem:** you couldn't hear any of it anyway. On a busy deck the voices sat well underneath the guns and explosions. Turning the voices up only made everything loud.
 
-**What fixed it:** the game now listens to its own mix. When a deck gets busy all the effects come down together, and they dip a little further whenever somebody speaks. In the test fight on the Bismarck, 51 of 170 seconds used to hit maximum volume. Now none of them do, and nearly every line can be heard.
+**What fixed it:** the game now listens to its own mix. When a deck gets busy all the effects come down together, and they dip a little further whenever somebody speaks. In the test fight on the Bismarck, it used to hit maximum volume. Now none of them do, and nearly every line can be heard.
 
 **The pitfall:** all of this runs at master volume, so my first version quietly fought the volume slider in the pause menu.
 
@@ -328,23 +334,29 @@ On the defensive side there's a **Guard Counter** (block, then answer with a hea
 
 Until today every pilot fought with Ann's sword moves. That was fine with one pilot, and got sillier with each one I added.
 
-Moves now live in data files, one per weapon type: **claymore, twin blades, spear and heavy**. Each has its own light and heavy strings, launchers and finishers. Mossy is the first to benefit. She has twin daggers now, and after a hit she can flip backwards and leave a bomb where she was standing.
+Moves now live in data files, one per weapon type: **claymore, twin blades, spear and heavy**... Also shield but it's just claymore with a better block kinda... Each has its own light and heavy strings, launchers and finishers. Mossy is the first to benefit. She has twin daggers now, and after a hit she can flip backwards and leave a bomb where she was standing.
 
-**Why data files?** I can tune a swing without touching code, and a new pilot only has to say what she is holding.
+**Why data files?** I can tune a swing without touching code, and a new pilot only has to say what she is holding.  I also suck at animation and while I have an animation pack or two this is just so much better to work with and looks good for now.  I have a todo to go back and actually animate it when I am more competent. 
 
 **The pitfall:** the joins. One swing has to end roughly where the next one starts, or the arm teleports. I measured the jump at every hand-off, and the worst were three quarters of a metre. Most are now under 35 cm. Two are still around half a metre, and I know exactly which two.
+
+And this is one of those hard things in game dev that you don't really think about until you're in it... just how many elements and little things go into making the FEEL of a game, every piece changes so much. Even a half second in a swing, locking into an animation you cant pivot from, sounds it makes when the weapon swings, sound it makes when it hits, sounds the npcs make when they get hit... how much damage.... The list goes on.  
+
+Rule one of game design... Always have a notebook handy. 
+
+Rule two... keep playing your game. 
 
 ![The first combat bodies with weapons of their own](img/2026-12-21_combat-archetypes.jpg)
 
 ## 22 December 2026: A Bismarck of her own
 
-Until now the Bismarck was wearing HMS Hood's model. Today she got her own, built from the real ship's measurements, with a large golden eagle on the bow because subtlety is for smaller navies.
+Until now the Bismarck was wearing HMS Hood's model. Today she got her own, built from the real ship's measurements, with a large golden eagle on the bow because subtlety is for smaller ships in smaller navies.
 
 The plates, rivets and deck planks aren't painted textures. The shader draws them from measurements in metres, so the deck is as sharp under your boots as it is from the air.
 
-**HMS Valkyrie's Rest** and the enemy carrier **Kaiserin** followed the same day. The Rest keeps her carved hull and gets a new deck, island and gun galleries. The Kaiserin is new from the keel up.
+**HMS Valkyrie's Rest** and the enemy carrier **Kaiserin** followed. The Rest keeps her carved hull and gets a new deck, island and gun galleries, it's like the 5th time I've done a big overhaul of her and I really hope this one sticks, at least mostly... The Kaiserin is new from the keel up.
 
-**The pitfall:** my first Bismarck deck looked perfect, and everybody fell straight through it. The surface was facing down. You could see it from both sides but only stand on it from underneath.
+**The pitfall:** my first Bismarck deck looked perfect, and everybody fell straight through it. The surface was facing down. You could see it from both sides but only stand on it from underneath, fun right? It's the interesting little things and a neat little learning lesson lol. 
 
 ![The Bismarck's golden eagle prow](img/2026-12-22_bismarck-golden-eagle.jpg)
 
@@ -356,9 +368,13 @@ The dragon mission used to borrow the Alps map. Fafnir now has a night of his ow
 
 The difficult part was light. Hundreds of fires should light the whole valley, and hundreds of real lights would melt your graphics card. So the valley has one painted map of where the fires are, and the ground, the houses, the trees and the dragon all read their glow from it.
 
+This is something I had to learn and thankfully AI is pretty good at researching and explaining this crap when you get stuck.
+
 **The pitfall:** the forest. Its first version was a 347 MB file. Packing each point of each tree into 20 bytes instead of 48 brought that down to 143 MB.
 
-Fafnir himself moves more like an animal now, and he has lost the purple glow that made him look like a wizard's pet.
+Fafnir himself moves more like an animal now, and he has lost the purple glow that made him look less scary. Also the movements are so coooool.  This is one of those moments where I played this mission and looked up at the moon, strategically placed behind the cathedral, and The Rest flew in front casting a shadow over this dragon who now has a proper walking animation...AND THE FIRE.  Man it was cool seeing my vision and work all come together like that... Especially when you see what V1 of the town and church looked like. 
+
+I got some packs in a Humble Bundle for Unity and they have been extrememely helpful to adding more than just basic squares to my building block repertoire. I'd recommend keeping an eye out on those if you're a newbie starting out or just one guy who doesn't have the skills to sculpt everything by hand yet.
 
 ![The burning valley](img/2026-12-22_burning-valley.jpg)
 
@@ -370,7 +386,7 @@ Fafnir himself moves more like an animal now, and he has lost the purple glow th
 
 Explosions changed too. A normal game explosion fades out by going see-through. These get eaten away in holes, like ink flaking off a page, and it makes a surprising difference to how drawn they look. Attack warnings are easier to read as well: yellow and dotted means deflect it, red with arrows means get out.
 
-The enemy's stand-in bomber is now a proper **He 111**, glazed nose and all.
+The enemy's stand-in bomber is now a proper **He 111**, glazed nose and all.  This was an interesting test with a different workflow, leaning on Claude to throw together a mesh and have me clean it up. It seemed fine, for something like this it's much better than trying to fight Tripo or getting frustrated with you're 5th try at making Blender give you the wing shape you want and forgetting too late that you didn't actually mirror that one edit, you've moved too far on from it and only when you look at it later you find out the base model is quite skewed from one perspective... hypothetically speaking... 
 
 **The pitfall:** the sword slash kept vanishing. One point in it was working out a fractional power of a tiny negative number, which isn't a number at all, and one bad point hides the whole mesh.
 
@@ -380,29 +396,31 @@ The enemy's stand-in bomber is now a proper **He 111**, glazed nose and all.
 
 ![The He 111](img/2026-12-22_he111-bomber.jpg)
 
-## 23 December 2026: Playing my own game, with a notepad
+## 23 December 2026: Playing my game, with a notepad
+<!-- address: 2026-12-23-playing-my-own-game-with-a-notepad -->
 
-I sat down and played it, and wrote down everything that annoyed me. It was a long list. Today's share of it:
+A practice I don't think I talked about but is very important to say is actually playing your game. It's so helpful to check in on things, see if anything unintentional shifted, try to find ne bugs and make sure you bring a notepad! I sat down and played this session after adding a lot of features and testing them one at a time so this was my first through test in a while. SoI started the game and wrote down everything that annoyed me. It was a long list. Today's share of it:
 
-- **The menus stopped listening after a mission.** Mouse and pad both dead, though you could still walk between rooms. Unity's menus listen to whichever input system woke up last, and the mission's one was taking that job to its grave.
-- **Feet slid across the deck.** Running was 14 metres a second, which no pair of legs can match. It's 9.5 now, and a planted foot stays put until it lifts. The full sprint still slides, so her jets light up instead.
-- **Attacks dragged you forward.** Swing on the spot and you stay on the spot. Dash first if you want the lunge.
-- **Shields were worn like handbags.** They're held in front now, and they stop bullets far better than a bare blade does.
-- **Soldiers fell overboard and lived.** They don't any more.
+- **The menus stopped listening after a mission.** Mouse and pad both dead, though you could still walk between rooms. Unity's menus listen to whichever input system woke up last, and the mission's one input system had a stranglehold on it stopping the menu from working.
+- **Feet slid across the deck.** Running was 14 metres a second, which did not match the actual running along the deck. It's 9.5 now, and a planted foot stays put until it lifts. The full sprint still slides, so her jets light up instead.
+- **Attacks dragged you forward.** This was intentional design decision in the begging but after playing it a bit recently...it's just not feeling right. So now it's swing on the spot and you stay on the spot. Dash first yourself if you want the lunge.
+- **Shields were worn like handbags.** They're held in front now, and they stop bullets far better than a bare blade does...makes sense right?
+- **Soldiers fell overboard and lived.** They don't any more...now they drown. Good.
 
 Rei's bow can be drawn and held, and her big shot sends a raven down the whole length of the deck.
 
 ![Rei's raven, her bow, Cerby's shield, and Tanya with an ammunition counter at last](img/2026-12-23_deck-feel.jpg)
 
-## 23 December 2026: Jetpacks without propellers
+## 23 December 2026: Jetpacks!
+<!-- address: 2026-12-23-jetpacks-without-propellers -->
 
-Thirteen pilots can fly missions now, and eleven of them wear a jetpack made from my own drawings, each based on her plane. None have propellers. I had to be firm about that.
+Thirteen pilots can fly missions now, and eleven of them wear a jetpack (so far) made from my own drawings, each based on her plane but without propellers... just doesn't make logistical sense (says the guy making a game where these women sign up to be special plane hybrid super soldiers...). 
 
-The exhaust, the vapour trails and the wing guns all come from the right places on each pack, and Rei's wings fold when she lands. Ann keeps her old harness because I haven't drawn hers yet.
+The exhaust, the vapour trails and the wing guns all come from the right places on each pack, and Rei's wings fold when she lands. Ann keeps her old harness because I got it right the first time.
 
 Twelve melee weapons got painted as well. They'd been flat colours, which looked odd next to a fully painted character.
 
-**The pitfall:** the pack models and the weapon paint both came through an AI model tool, and it has opinions. One cavalry sabre came back with its entire blade painted red. I had to find the steel again from the unpainted version and turn only that part back to grey.
+**The pitfall:** the pack models and the weapon paint both came through an AI model tool Tripo, which I've had mixed success with through my game dev process here. One cavalry sabre came back with its entire blade painted red. I had to find the steel again from the unpainted version and turn only that part back to grey...just to name a couple issues I ran into.
 
 ![The jetpacks](img/2026-12-23_jetpacks.jpg)
 
@@ -412,9 +430,9 @@ Twelve melee weapons got painted as well. They'd been flat colours, which looked
 
 Boss fights had a problem I'd stopped noticing: enemy Valkyries just hit you. There was a wind-up, but nothing told you *now*.
 
-Every swing has three beats now: she draws back, she hangs there, she snaps. A star flashes on the point of her weapon a little over a quarter of a second before the blow lands. I counted 26 swings over two test fights and every one of them was warned.
+Every swing has three beats now: she draws back, she hangs there, she snaps. A star flashes on the point of her weapon a little over a quarter of a second before the blow lands. The testing bot counted 26 swings over two test fights and every one of them was warned.
 
-**The pitfall:** while testing the flash I found that enemy Valkyries had been turning solid white whenever they glowed or got hit. It was an old bug, hiding behind a lot of sparks.
+**The pitfall:** while testing the flash I found that enemy Valkyries had been turning solid white whenever they glowed or got hit. It was an old bug I just kept putting off.
 
 There's also a new look in the pause menu for anyone who doesn't love heavy ink lines: **ANIME**, with softer shading and no outlines.
 
@@ -424,25 +442,25 @@ There's also a new look in the pause menu for anyone who doesn't love heavy ink 
 
 ## 23 December 2026: Tidying up a dragon
 
-Fafnir's hide has German crosses painted on its armour plates, and up close they were a mess: doubled, skewed, some torn in half by the edge of a plate.
+Fafnir's hide has German crosses painted on its armour plates, and up close they turned into kind of a mess: doubled, skewed, some torn in half by the edge of a plate.  The issue came from the original texture and model having some structural issues so I tried to use Tripo to help me solve them since I just couldn't figure it out. Mixed success... so I just marked these as "todo:" and well.. Today is do.
 
-There are nine. Each one was lifted off, the plate underneath filled in with its own grey, and a single clean cross laid back on top with the scratches and rust still over it. The grime was the good part, so the grime stayed.
+There were nine and in the end it was really as simple as each one got lifted off, the plate underneath filled in with its own grey, and a single clean cross laid back on top with the scratches and rust still over it.  I was really making a chicken out of a feather on that one. 
 
 He also used to die with his head through the floor. His neck now turns until his jaw is resting on the ground, and the victory screen waits until everybody has finished talking.
+
+You get to enjoy watching the light in his eyes going out, and sit with the moment of victory over killing this "volunteer". 
 
 ![Fafnir's crosses and his resting head, before and after](img/2026-12-23_fafnir-crosses.jpg)
 
 ## 23 December 2026: The bunker in the mountain
 
-A new mission, and the biggest one so far. Break a blockade, silence two gun towers, land in front of a cathedral that somebody has built into a mountain, and keep the guards off Angus while he opens the door. Angus has an enormous claymore on his back. He does not use it. Somebody asks.
+A new mission, and the biggest one so far. Break a blockade, silence two gun towers, land in front of a cathedral that somebody has built into a mountain, and keep the guards off Angus while he opens the door. Angus has an enormous claymore on his back. He's a Scotsman and you never know when you might need it going into battle. 
 
-Behind the door it starts as an ordinary bunker. It doesn't stay one.
+Behind the door it starts as an ordinary bunker. Or is it?
 
-You choose who flies and who is on her wing, and the rest of the squadron stays outside, telling you over the radio how badly it's going.
+You choose who flies and who is on her wing, and the rest of the squadron stays outside, telling you over the radio how badly it's going through this ill advised assault.
 
 **The pitfall:** in the first version the enemy kept bombing our carrier while you were stuck on the ground protecting Angus. In a test where nobody went back up to help, she sank in about half a minute. Two places to be at once isn't tension, it's just unfair. The raids now stop when the fight at the door begins.
-
-It has been played from start to finish by a test script, not yet by a person, so the difficulty is a guess. That's next.
 
 ![The bunker mission, from the mountain to the bottom of it](img/2026-12-23_bunker-mission.jpg)
 
@@ -450,8 +468,8 @@ It has been played from start to finish by a test script, not yet by a person, s
 
 Merry Christmas, everybody!
 
-No patch notes today. Just Ann, who has found a Santa hat and is not taking the goggles off for it.
+No patch notes today. Just Ann, who feeling festive.
 
-Thank you for reading along while I build these games. Have a lovely day, eat too much, and be nice to whoever's doing the washing up.
+Thank you for reading along while I build these games. Have a lovely day, eat too much, and relax.
 
 ![Ann, very excited about Christmas](img/2026-12-25_ann-christmas.jpg)
